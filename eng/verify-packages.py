@@ -68,6 +68,12 @@ def inspect_packages(repository, feed, version, require_license):
             require(text("id") == identity and text("version") == version, f"{identity}: wrong identity/version")
             require("Robey Beswick" in (text("authors") or ""), f"{identity}: missing original-author attribution")
             require(text("readme") == "README.md" and "README.md" in names, f"{identity}: missing README")
+            readme = package.read("README.md").decode("utf-8")
+            require(readme.strip(), f"{identity}: empty README")
+            # nuget.org escapes raw HTML, so a tag would show as literal text. Code is exempt.
+            prose = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", readme, flags=re.S))
+            html = re.search(r"<!--|</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>", prose)
+            require(html is None, f"{identity}: the packed README contains raw HTML ({html.group(0) if html else ''}), which nuget.org shows as text")
             require(text("icon") == "icon.png" and "icon.png" in names, f"{identity}: missing package icon")
             repository_metadata = metadata.find("n:repository", namespace)
             require(repository_metadata is not None and repository_metadata.get("url") == "https://github.com/dragonsec-ai/ArchUnitNET", f"{identity}: incorrect repository")
