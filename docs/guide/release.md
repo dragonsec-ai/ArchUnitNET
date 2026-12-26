@@ -1,6 +1,6 @@
 # Building and releasing packages
 
-One NuGet package, `ArchUnit`, ships the library (currently `3.0.0`, targeting .NET 10). It
+One NuGet package, `ArchUnit`, ships the library (currently `3.0.1`, targeting .NET 10). It
 contains every module assembly (`ArchUnitSharp`, `.Common`, `.Extraction`, `.Files`, `.Graph`,
 `.Layers`, `.Metrics`, `.Projection`, `.Slices` and `.Testing`) with its XML documentation. The
 modules are bundled rather than published as separate packages, so users install one package and
@@ -16,12 +16,12 @@ attributed to Robey Beswick in the package metadata.
 With .NET 10 and Python 3.9 or newer:
 
 ```sh
-dotnet restore ArchUnitSharp.sln -p:Version=3.0.0
-dotnet build ArchUnitSharp.sln -c Release --no-restore -p:Version=3.0.0
+dotnet restore ArchUnitSharp.sln -p:Version=3.0.1
+dotnet build ArchUnitSharp.sln -c Release --no-restore -p:Version=3.0.1
 dotnet format ArchUnitSharp.sln --verify-no-changes --no-restore
-dotnet test ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.0
-dotnet pack ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.0 -o artifacts/packages
-python eng/verify-packages.py --version 3.0.0 --require-license
+dotnet test ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.1
+dotnet pack ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.1 -o artifacts/packages
+python eng/verify-packages.py --version 3.0.1 --require-license
 ```
 
 Use an empty output directory when changing versions: the verifier rejects unexpected
