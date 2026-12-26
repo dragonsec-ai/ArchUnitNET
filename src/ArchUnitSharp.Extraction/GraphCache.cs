@@ -30,10 +30,10 @@ using ArchUnitSharp.Common.Extraction;
 /// </para>
 /// <para>
 /// The cache is global to the process and thread-safe: <see cref="Get"/> and <see cref="Clear"/> may
-/// be called concurrently. Under contention two threads may both run the pipeline for the same key;
-/// the results are identical and only one is kept, so the waste is recomputation, never corruption.
-/// A pipeline that fails (a <see cref="TechnicalError"/>) is never cached, so a project that becomes
-/// readable later is not blocked by an earlier failure.
+/// be called concurrently. Concurrent first calls for the same input run the pipeline once; the other
+/// callers wait for its result rather than building their own copy. A pipeline that fails (a
+/// <see cref="TechnicalError"/>) is never cached, so a project that becomes readable later is not
+/// blocked by an earlier failure.
 /// </para>
 /// <para>
 /// The <see cref="Graph"/> returned is the same immutable instance on every hit, so callers may hold
@@ -42,8 +42,15 @@ using ArchUnitSharp.Common.Extraction;
 /// </remarks>
 public static class GraphCache
 {
-    private static readonly ConcurrentDictionary<GraphCacheKey, Graph> _cache = new();
-    private static readonly ConcurrentDictionary<FilteredKey, Graph> _filtered = new();
+    private static readonly ConcurrentDictionary<GraphCacheKey, Lazy<Graph>> _cache = new();
+    private static readonly ConcurrentDictionary<FilteredKey, Lazy<Graph>> _filtered = new();
+    private static long _builds;
+
+    /// <summary>
+    /// How many times the extraction pipeline has run in this process. Internal: a test reads it to
+    /// prove that concurrent first calls build a graph once.
+    /// </summary>
+    internal static long Builds => Interlocked.Read(ref _builds);
 
     /// <summary>
     /// Returns the project's dependency graph, extracting it if it is not cached. Identical inputs
@@ -67,7 +74,7 @@ public static class GraphCache
         if (checkOptions?.ClearCache == true)
         {
             full = Build(location, enumerationOptions);
-            _cache[key] = full;
+            _cache[key] = new Lazy<Graph>(full);
             foreach (FilteredKey stale in _filtered.Keys.Where(filtered => filtered.Source == key))
             {
                 _filtered.TryRemove(stale, out _);
@@ -75,7 +82,7 @@ public static class GraphCache
         }
         else
         {
-            full = _cache.GetOrAdd(key, _ => Build(location, enumerationOptions));
+            full = Resolve(_cache, key, () => Build(location, enumerationOptions));
         }
 
         bool ignoreTestCode = checkOptions?.IgnoreTestCode ?? false;
@@ -85,9 +92,10 @@ public static class GraphCache
             return full;
         }
 
-        return _filtered.GetOrAdd(
+        return Resolve(
+            _filtered,
             new FilteredKey(key, full, ignoreTestCode, ignoreGeneratedCode),
-            _ => Filter(full, ignoreTestCode, ignoreGeneratedCode));
+            () => Filter(full, ignoreTestCode, ignoreGeneratedCode));
     }
 
     /// <summary>
@@ -98,6 +106,26 @@ public static class GraphCache
     {
         _cache.Clear();
         _filtered.Clear();
+    }
+
+    /// <summary>
+    /// Returns the value cached under <paramref name="key"/>, running <paramref name="build"/> once
+    /// when there is none — concurrent callers share that one run — and removing the entry again if
+    /// the build fails, so a failure is never cached.
+    /// </summary>
+    private static Graph Resolve<TKey>(ConcurrentDictionary<TKey, Lazy<Graph>> cache, TKey key, Func<Graph> build)
+        where TKey : notnull
+    {
+        Lazy<Graph> entry = cache.GetOrAdd(key, _ => new Lazy<Graph>(build, LazyThreadSafetyMode.ExecutionAndPublication));
+        try
+        {
+            return entry.Value;
+        }
+        catch
+        {
+            cache.TryRemove(new KeyValuePair<TKey, Lazy<Graph>>(key, entry));
+            throw;
+        }
     }
 
     /// <summary>
@@ -125,6 +153,7 @@ public static class GraphCache
 
     private static Graph Build(ProjectLocation location, SourceEnumerationOptions? enumerationOptions)
     {
+        Interlocked.Increment(ref _builds);
         return ImportExtractor.Extract(location, SourceEnumerator.Enumerate(location, enumerationOptions), enumerationOptions);
     }
 

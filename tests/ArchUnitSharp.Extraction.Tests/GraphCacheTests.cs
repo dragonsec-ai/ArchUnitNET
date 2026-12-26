@@ -2,6 +2,7 @@ namespace ArchUnitSharp.Extraction.Tests;
 
 using ArchUnitSharp.Common.Extraction;
 
+[Collection(GraphCacheCollection.Name)]
 public class GraphCacheTests
 {
     public GraphCacheTests()
@@ -138,6 +139,58 @@ public class GraphCacheTests
     }
 
     [Fact]
+    public void Get_builds_a_graph_once_for_concurrent_first_calls()
+    {
+        using var project = new TempProject();
+        project.WriteFile("App.sln", "");
+        for (int index = 0; index < 40; index++)
+        {
+            project.WriteFile(
+                $"src/App/Type{index}.cs",
+                $"namespace App {{ public class Type{index} {{ private Type{(index + 1) % 40} _next; }} }}");
+        }
+
+        ProjectLocation location = Location(project);
+        const int callers = 8;
+        using var barrier = new Barrier(callers);
+        long before = GraphCache.Builds;
+
+        Graph[] graphs = Enumerable.Range(0, callers)
+            .Select(_ => Task.Factory.StartNew(
+                () =>
+                {
+                    barrier.SignalAndWait();
+                    return GraphCache.Get(location);
+                },
+                TaskCreationOptions.LongRunning))
+            .ToArray()
+            .Select(task => task.GetAwaiter().GetResult())
+            .ToArray();
+
+        Assert.Equal(1, GraphCache.Builds - before);
+        Assert.All(graphs, graph => Assert.Same(graphs[0], graph));
+    }
+
+    [Fact]
+    public void Get_filters_test_code_from_the_one_full_graph_without_rebuilding()
+    {
+        using var project = new TempProject();
+        project.WriteFile("App.sln", "");
+        project.WriteFile("src/App/Repository.cs", "namespace App { public class Repository { } }");
+        project.WriteFile("tests/App.Tests/RepositoryTests.cs", "namespace App.Tests { public class RepositoryTests { private App.Repository _subject; } }");
+
+        long before = GraphCache.Builds;
+        Graph full = GraphCache.Get(Location(project));
+        Graph withoutTests = GraphCache.Get(Location(project), checkOptions: new CheckOptions { IgnoreTestCode = true });
+
+        Assert.Equal(1, GraphCache.Builds - before);
+        Assert.Contains(full.Edges, edge => edge.Source == "tests/App.Tests/RepositoryTests.cs" && edge.Target == "src/App/Repository.cs");
+        Assert.DoesNotContain(withoutTests.Edges, edge => edge.Source.StartsWith("tests/", StringComparison.Ordinal));
+        Assert.Contains(withoutTests.Edges, edge => edge.Source == "src/App/Repository.cs");
+        Assert.Same(withoutTests, GraphCache.Get(Location(project), checkOptions: new CheckOptions { IgnoreTestCode = true }));
+    }
+
+    [Fact]
     public void Get_rejects_a_null_location()
     {
         Assert.Throws<ArgumentNullException>(() => GraphCache.Get(null!));
@@ -150,4 +203,15 @@ public class GraphCacheTests
 
         Assert.Throws<TechnicalError>(() => GraphCache.Get(missing));
     }
+}
+
+/// <summary>
+/// The graph cache is process-wide, and <see cref="GraphCache.Builds"/> counts every build in the
+/// process, so the cache tests run alone rather than alongside other test classes.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class GraphCacheCollection
+{
+    /// <summary>The collection's name.</summary>
+    public const string Name = "Graph cache";
 }
