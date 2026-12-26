@@ -23,7 +23,7 @@ including its branches and release tags, is preserved in
 
 _Inspired by the amazing ArchUnit library but we are not affiliated with ArchUnit._
 
-[Setup](#-setup) • [Features](#-features) • [Pattern Matching](#-pattern-matching-system) • [Fluent Grammar](#-the-fluent-grammar) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](docs/index.md)
+[Setup](#-setup) • [Features](#-features) • [Pattern Matching](#-pattern-matching-system) • [Fluent Grammar](#-the-fluent-grammar) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](https://dragonsec-ai.github.io/ArchUnitNET/)
 
 ## ⚡ 5 min Quickstart
 
@@ -199,8 +199,8 @@ _Compiled from public GitHub repositories in December 2026. A listing does not i
 
 This is an overview of what you can do with ArchUnit.NET: one fluent surface over five modules. The
 full documentation — this guide plus a searchable, source-generated API reference for every
-public module, class and method — lives in [docs](docs/index.md). Publishing the canonical
-documentation site is tracked in [issue #42](https://github.com/dragonsec-ai/ArchUnitNET/issues/42).
+public module, class and method — is published at
+[dragonsec-ai.github.io/ArchUnitNET](https://dragonsec-ai.github.io/ArchUnitNET/). Its sources are in [docs](docs/index.md).
 
 ### Files — what your files may and may not do
 
@@ -544,7 +544,7 @@ configuration and baselines, are listed in the
 
 The implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
 loop. Development conventions are in [AGENTS.md](AGENTS.md). Known correctness limitations and
-the migration work are tracked in [this repository's issues](https://github.com/LukasNiessen/ArchUnitNET/issues).
+the migration work are tracked in [this repository's issues](https://github.com/dragonsec-ai/ArchUnitNET/issues).
 Deviations from the conventions are recorded in [NOTES.md](NOTES.md).
 
 With the .NET 10 SDK, these are the build, lint and test steps CI runs:

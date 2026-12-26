@@ -16,8 +16,8 @@ title: Limitations
 ## Contributing
 
 The implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
-loop. The [canonical issue queue](https://github.com/LukasNiessen/ArchUnitNET/issues) tracks known
+loop. The [canonical issue queue](https://github.com/dragonsec-ai/ArchUnitNET/issues) tracks known
 correctness limitations and the roadmap. Development conventions are in
-[AGENTS.md](https://github.com/LukasNiessen/ArchUnitNET/blob/main/AGENTS.md), and deviations from
+[AGENTS.md](https://github.com/dragonsec-ai/ArchUnitNET/blob/main/AGENTS.md), and deviations from
 them are recorded in
-[NOTES.md](https://github.com/LukasNiessen/ArchUnitNET/blob/main/NOTES.md).
+[NOTES.md](https://github.com/dragonsec-ai/ArchUnitNET/blob/main/NOTES.md).
