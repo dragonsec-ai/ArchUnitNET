@@ -152,9 +152,15 @@ internal static class MetricsReportData
     /// <summary>
     /// Extracts the files the scope's file selectors name, in sorted identifier order.
     /// </summary>
-    private static IReadOnlyList<FileInfo> Extract(Metrics scope)
+    private static IReadOnlyList<FileInfo> Extract(Metrics scope) => Extract(scope, scope.GraphFor(null));
+
+    /// <summary>
+    /// Extracts the files the scope's file selectors name in <paramref name="graph"/>, in sorted
+    /// identifier order.
+    /// </summary>
+    private static IReadOnlyList<FileInfo> Extract(Metrics scope, Graph graph)
     {
-        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(scope.Graph, scope.FileFilters);
+        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(graph, scope.FileFilters);
         if (selected.Count == 0)
         {
             return Array.Empty<FileInfo>();
@@ -172,14 +178,15 @@ internal static class MetricsReportData
     /// </summary>
     private static IReadOnlyList<DistanceInfo> DistanceSubjects(Metrics scope)
     {
-        IReadOnlyList<FileInfo> files = Extract(scope);
+        Graph graph = scope.GraphFor(null);
+        IReadOnlyList<FileInfo> files = Extract(scope, graph);
         IReadOnlyList<FileInfo> subjects = MetricsProjection.SelectFileSubjects(files, scope.ClassFilters);
         if (subjects.Count == 0)
         {
             return Array.Empty<DistanceInfo>();
         }
 
-        return DistanceProjection.Build(subjects, scope.Graph);
+        return DistanceProjection.Build(subjects, graph);
     }
 
     /// <summary>

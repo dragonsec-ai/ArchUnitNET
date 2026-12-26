@@ -59,6 +59,8 @@ internal static class LayersAssertion
 
         IReadOnlyList<LayerConstraint> constraints = layers.Constraints;
         logger.Progress($"checking {constraints.Count} layer rule(s)");
+        Graph graph = layers.GraphFor(options);
+        logger.Diagnostics(graph);
         var blocked = new HashSet<LayerViolation>();
         var result = new List<Violation>();
 
@@ -69,7 +71,7 @@ internal static class LayersAssertion
                 continue;
             }
 
-            IReadOnlyList<Violation> violations = CheckConstraint(layers, constraint, options, logger);
+            IReadOnlyList<Violation> violations = CheckConstraint(graph, layers, constraint, options, logger);
             foreach (Violation violation in violations)
             {
                 if (violation is LayerViolation layerViolation)
@@ -88,7 +90,7 @@ internal static class LayersAssertion
                 continue;
             }
 
-            IReadOnlyList<Violation> violations = CheckConstraint(layers, constraint, options, logger);
+            IReadOnlyList<Violation> violations = CheckConstraint(graph, layers, constraint, options, logger);
             foreach (Violation violation in violations)
             {
                 if (violation is LayerViolation layerViolation && blocked.Contains(layerViolation))
@@ -124,10 +126,21 @@ internal static class LayersAssertion
         ArgumentNullException.ThrowIfNull(constraint);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = layers.GraphFor(options);
+        logger.Diagnostics(graph);
+        return CheckConstraint(graph, layers, constraint, options, logger);
+    }
+
+    private static IReadOnlyList<Violation> CheckConstraint(
+        Graph graph,
+        Layers layers,
+        LayerConstraint constraint,
+        CheckOptions? options,
+        CheckLogger logger)
+    {
         string rule = constraint.DescribeRule();
         logger.StartCheck(rule);
 
-        Graph graph = layers.Graph;
         IReadOnlyList<LayerDeclaration> declarations = layers.Declarations;
         string subjectLayer = constraint.SubjectLayer;
 

@@ -67,15 +67,18 @@ internal static class SlicesAssertion
         ArgumentNullException.ThrowIfNull(slices);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = slices.GraphFor(options);
+        logger.Diagnostics(graph);
+
         var result = new List<Violation>();
         foreach (SliceRule rule in slices.Rules)
         {
-            result.AddRange(CheckRule(slices, rule, options, logger));
+            result.AddRange(CheckRule(graph, slices, rule, options, logger));
         }
 
         foreach (DiagramRule rule in slices.DiagramRules)
         {
-            result.AddRange(CheckDiagramRule(slices, rule, options, logger));
+            result.AddRange(CheckDiagramRule(graph, slices, rule, options, logger));
         }
 
         return result;
@@ -102,18 +105,30 @@ internal static class SlicesAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = slices.GraphFor(options);
+        logger.Diagnostics(graph);
+        return CheckRule(graph, slices, rule, options, logger);
+    }
+
+    private static IReadOnlyList<Violation> CheckRule(
+        Graph graph,
+        Slices slices,
+        SliceRule rule,
+        CheckOptions? options,
+        CheckLogger logger)
+    {
         string description = DescribeRule(slices, rule);
         logger.StartCheck(description);
 
-        if (SlicesProjection.SlicedFiles(slices.Graph, slices.Definitions).Count == 0)
+        if (SlicesProjection.SlicedFiles(graph, slices.Definitions).Count == 0)
         {
             IReadOnlyList<Violation> empty = EmptyTestGuard.Guard(description, options);
             logger.Violations(empty);
             return empty;
         }
 
-        if (SlicesProjection.FilesOf(slices.Graph, slices.Definitions, rule.From).Count == 0
-            || SlicesProjection.MatchingFiles(slices.Graph, rule.To).Count == 0)
+        if (SlicesProjection.FilesOf(graph, slices.Definitions, rule.From).Count == 0
+            || SlicesProjection.MatchingFiles(graph, rule.To).Count == 0)
         {
             IReadOnlyList<Violation> empty = EmptyTestGuard.Guard(description, options);
             logger.Violations(empty);
@@ -121,7 +136,7 @@ internal static class SlicesAssertion
         }
 
         IReadOnlyList<SliceDependency> dependencies =
-            SlicesProjection.Dependencies(slices.Graph, slices.Definitions, rule.From, rule.To);
+            SlicesProjection.Dependencies(graph, slices.Definitions, rule.From, rule.To);
         logger.Progress($"projected {dependencies.Count} dependency edge(s)");
 
         if (rule.Negate)
@@ -136,7 +151,7 @@ internal static class SlicesAssertion
             return violations;
         }
 
-        IReadOnlyList<string> sliceNames = SlicesProjection.Slices(slices.Graph, slices.Definitions);
+        IReadOnlyList<string> sliceNames = SlicesProjection.Slices(graph, slices.Definitions);
         var contained = new HashSet<string>(
             dependencies.Select(static dependency => dependency.Slice),
             StringComparer.Ordinal);
@@ -176,10 +191,22 @@ internal static class SlicesAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = slices.GraphFor(options);
+        logger.Diagnostics(graph);
+        return CheckDiagramRule(graph, slices, rule, options, logger);
+    }
+
+    private static IReadOnlyList<Violation> CheckDiagramRule(
+        Graph graph,
+        Slices slices,
+        DiagramRule rule,
+        CheckOptions? options,
+        CheckLogger logger)
+    {
         string description = DescribeDiagramRule(slices, rule);
         logger.StartCheck(description);
 
-        if (SlicesProjection.SlicedFiles(slices.Graph, slices.Definitions).Count == 0
+        if (SlicesProjection.SlicedFiles(graph, slices.Definitions).Count == 0
             || (rule.Diagram.Components.Count == 0 && rule.Diagram.Dependencies.Count == 0))
         {
             IReadOnlyList<Violation> empty = EmptyTestGuard.Guard(description, options);
@@ -188,7 +215,7 @@ internal static class SlicesAssertion
         }
 
         IReadOnlyList<ProjectedEdge> edges = Projection.Edges(
-            slices.Graph,
+            graph,
             SlicesProjection.DiagramMap(identifier => SlicesProjection.SliceOf(slices.Definitions, identifier)));
         logger.Progress($"projected {edges.Count} dependency edge(s)");
 

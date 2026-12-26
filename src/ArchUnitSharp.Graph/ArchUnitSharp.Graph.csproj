@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ArchUnitSharp.Graph.Tests" />
+    <InternalsVisibleTo Include="ArchUnitSharp" />
   </ItemGroup>
 
   <ItemGroup>

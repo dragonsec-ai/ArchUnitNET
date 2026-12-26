@@ -27,7 +27,7 @@ using ArchUnitSharp.Common.Extraction;
 /// </remarks>
 public sealed class Layers : ICheckable
 {
-    private readonly Graph _graph;
+    private readonly Func<CheckOptions?, Graph> _graphSource;
     private readonly LayerDeclaration[] _declarations;
     private readonly LayerConstraint[] _constraints;
 
@@ -40,14 +40,29 @@ public sealed class Layers : ICheckable
     public Layers(Graph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        _graph = graph;
+        _graphSource = _ => graph;
         _declarations = Array.Empty<LayerDeclaration>();
         _constraints = Array.Empty<LayerConstraint>();
     }
 
-    private Layers(Graph graph, LayerDeclaration[] declarations, LayerConstraint[] constraints)
+    /// <summary>
+    /// Creates an empty policy whose graph is resolved per check from <paramref name="graphSource"/>,
+    /// so the check's <see cref="CheckOptions"/> can select the graph (for example one without test
+    /// code). The entry points use this; a policy built from a fixed <see cref="Graph"/> ignores the
+    /// options when resolving its graph.
+    /// </summary>
+    /// <param name="graphSource">Returns the graph to check against for the given options. Must not be <see langword="null"/>.</param>
+    /// <returns>An empty policy: no layers declared and no rules asserted.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="graphSource"/> is <see langword="null"/>.</exception>
+    internal static Layers FromGraphSource(Func<CheckOptions?, Graph> graphSource)
     {
-        _graph = graph;
+        ArgumentNullException.ThrowIfNull(graphSource);
+        return new Layers(graphSource, Array.Empty<LayerDeclaration>(), Array.Empty<LayerConstraint>());
+    }
+
+    private Layers(Func<CheckOptions?, Graph> graphSource, LayerDeclaration[] declarations, LayerConstraint[] constraints)
+    {
+        _graphSource = graphSource;
         _declarations = declarations;
         _constraints = constraints;
     }
@@ -89,9 +104,12 @@ public sealed class Layers : ICheckable
     }
 
     /// <summary>
-    /// The project's dependency graph the policy reasons over.
+    /// The project's dependency graph the policy reasons over when checked with
+    /// <paramref name="options"/>. A check resolves it once and reasons over that one graph.
     /// </summary>
-    internal Graph Graph => _graph;
+    /// <param name="options">The options of the check; <see langword="null"/> means the defaults.</param>
+    /// <returns>The graph to check against.</returns>
+    internal Graph GraphFor(CheckOptions? options) => _graphSource(options);
 
     /// <summary>
     /// The layer declarations, in the order they were added. Each access returns a fresh copy, so the
@@ -112,7 +130,7 @@ public sealed class Layers : ICheckable
         var declarations = new LayerDeclaration[_declarations.Length + 1];
         Array.Copy(_declarations, declarations, _declarations.Length);
         declarations[_declarations.Length] = declaration;
-        return new Layers(_graph, declarations, _constraints);
+        return new Layers(_graphSource, declarations, _constraints);
     }
 
     internal Layers AddConstraint(LayerConstraint constraint)
@@ -122,6 +140,6 @@ public sealed class Layers : ICheckable
         var constraints = new LayerConstraint[_constraints.Length + 1];
         Array.Copy(_constraints, constraints, _constraints.Length);
         constraints[_constraints.Length] = constraint;
-        return new Layers(_graph, _declarations, constraints);
+        return new Layers(_graphSource, _declarations, constraints);
     }
 }

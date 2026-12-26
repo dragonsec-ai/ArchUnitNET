@@ -42,7 +42,7 @@ using ArchUnitSharp.Slices.Uml;
 /// </remarks>
 public sealed class Slices : ICheckable
 {
-    private readonly Graph _graph;
+    private readonly Func<CheckOptions?, Graph> _graphSource;
     private readonly SliceDefinition[] _definitions;
     private readonly SliceRule[] _rules;
     private readonly DiagramRule[] _diagramRules;
@@ -56,15 +56,34 @@ public sealed class Slices : ICheckable
     public Slices(Graph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        _graph = graph;
+        _graphSource = _ => graph;
         _definitions = Array.Empty<SliceDefinition>();
         _rules = Array.Empty<SliceRule>();
         _diagramRules = Array.Empty<DiagramRule>();
     }
 
-    private Slices(Graph graph, SliceDefinition[] definitions, SliceRule[] rules, DiagramRule[] diagramRules)
+    /// <summary>
+    /// Creates an empty policy whose graph is resolved per check from <paramref name="graphSource"/>,
+    /// so the check's <see cref="CheckOptions"/> can select the graph (for example one without test
+    /// code). The entry points use this; a policy built from a fixed <see cref="Graph"/> ignores the
+    /// options when resolving its graph.
+    /// </summary>
+    /// <param name="graphSource">Returns the graph to check against for the given options. Must not be <see langword="null"/>.</param>
+    /// <returns>An empty policy: no slices defined and no rules asserted.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="graphSource"/> is <see langword="null"/>.</exception>
+    internal static Slices FromGraphSource(Func<CheckOptions?, Graph> graphSource)
     {
-        _graph = graph;
+        ArgumentNullException.ThrowIfNull(graphSource);
+        return new Slices(
+            graphSource,
+            Array.Empty<SliceDefinition>(),
+            Array.Empty<SliceRule>(),
+            Array.Empty<DiagramRule>());
+    }
+
+    private Slices(Func<CheckOptions?, Graph> graphSource, SliceDefinition[] definitions, SliceRule[] rules, DiagramRule[] diagramRules)
+    {
+        _graphSource = graphSource;
         _definitions = definitions;
         _rules = rules;
         _diagramRules = diagramRules;
@@ -124,9 +143,12 @@ public sealed class Slices : ICheckable
     }
 
     /// <summary>
-    /// The project's dependency graph the policy reasons over.
+    /// The project's dependency graph the policy reasons over when checked with
+    /// <paramref name="options"/>. A check resolves it once and reasons over that one graph.
     /// </summary>
-    internal Graph Graph => _graph;
+    /// <param name="options">The options of the check; <see langword="null"/> means the defaults.</param>
+    /// <returns>The graph to check against.</returns>
+    internal Graph GraphFor(CheckOptions? options) => _graphSource(options);
 
     /// <summary>
     /// The slice definitions, in the order they were added. Each access returns a fresh copy, so the
@@ -153,7 +175,7 @@ public sealed class Slices : ICheckable
         var definitions = new SliceDefinition[_definitions.Length + 1];
         Array.Copy(_definitions, definitions, _definitions.Length);
         definitions[_definitions.Length] = definition;
-        return new Slices(_graph, definitions, _rules, _diagramRules);
+        return new Slices(_graphSource, definitions, _rules, _diagramRules);
     }
 
     internal Slices AddRule(SliceRule rule)
@@ -163,7 +185,7 @@ public sealed class Slices : ICheckable
         var rules = new SliceRule[_rules.Length + 1];
         Array.Copy(_rules, rules, _rules.Length);
         rules[_rules.Length] = rule;
-        return new Slices(_graph, _definitions, rules, _diagramRules);
+        return new Slices(_graphSource, _definitions, rules, _diagramRules);
     }
 
     internal Slices AddDiagramRule(DiagramRule rule)
@@ -173,7 +195,7 @@ public sealed class Slices : ICheckable
         var rules = new DiagramRule[_diagramRules.Length + 1];
         Array.Copy(_diagramRules, rules, _diagramRules.Length);
         rules[_diagramRules.Length] = rule;
-        return new Slices(_graph, _definitions, _rules, rules);
+        return new Slices(_graphSource, _definitions, _rules, rules);
     }
 
     /// <summary>
@@ -187,8 +209,9 @@ public sealed class Slices : ICheckable
     /// <exception cref="UserError">A slice name cannot be embedded in the diagram's bracketed form.</exception>
     public string ToPlantUml()
     {
-        IReadOnlyList<ProjectedEdge> edges = ArchUnitSharp.Projection.Projection.Edges(_graph, DiagramMap());
-        IReadOnlyList<string> components = SlicesProjection.Slices(_graph, _definitions)
+        Graph graph = _graphSource(null);
+        IReadOnlyList<ProjectedEdge> edges = ArchUnitSharp.Projection.Projection.Edges(graph, DiagramMap());
+        IReadOnlyList<string> components = SlicesProjection.Slices(graph, _definitions)
             .Concat(edges.Select(static edge => edge.Target))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(static name => name, StringComparer.Ordinal)

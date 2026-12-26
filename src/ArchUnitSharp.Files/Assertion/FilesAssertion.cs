@@ -76,7 +76,8 @@ internal static class FilesAssertion
         string rule = $"{files.DescribeScope()} should{(negate ? " not" : string.Empty)} exist";
         logger.StartCheck(rule);
 
-        IReadOnlyList<string> selected = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> selected = files.SelectIn(graph);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -117,7 +118,8 @@ internal static class FilesAssertion
         string rule = $"{files.DescribeScope()} should have no cycles";
         logger.StartCheck(rule);
 
-        IReadOnlyList<string> selected = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> selected = files.SelectIn(graph);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -127,7 +129,7 @@ internal static class FilesAssertion
             return empty;
         }
 
-        IReadOnlyList<IReadOnlyList<string>> cycles = files.Cycles();
+        IReadOnlyList<IReadOnlyList<string>> cycles = files.Cycles(graph);
         logger.Progress($"projected {cycles.Count} cycle(s)");
 
         Violation[] violations = cycles
@@ -249,7 +251,8 @@ internal static class FilesAssertion
             $"{files.DescribeScope()} should{(negate ? " not" : string.Empty)} adhere to '{message}'";
         logger.StartCheck(rule);
 
-        IReadOnlyList<string> selected = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> selected = files.SelectIn(graph);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -290,9 +293,10 @@ internal static class FilesAssertion
             $"{files.DescribeScope()} should{(rule.Negate ? " not" : string.Empty)} depend on {rule.DescribeObject()}";
         logger.StartCheck(description);
 
-        IReadOnlyList<string> subject = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> subject = files.SelectIn(graph);
         logger.Progress($"selected {subject.Count} file(s)");
-        IReadOnlyList<string> objects = FilesProjection.Select(files.Graph, rule.ObjectFilters);
+        IReadOnlyList<string> objects = FilesProjection.Select(graph, rule.ObjectFilters);
         logger.Progress($"object matched {objects.Count} file(s)");
 
         if (subject.Count == 0 || objects.Count == 0)
@@ -303,7 +307,7 @@ internal static class FilesAssertion
         }
 
         IReadOnlyList<Edge> dependencies =
-            FilesProjection.Dependencies(files.Graph, files.Filters, rule.ObjectFilters);
+            FilesProjection.Dependencies(graph, files.Filters, rule.ObjectFilters);
         logger.Progress($"projected {dependencies.Count} dependency edge(s)");
 
         if (rule.Negate)
@@ -353,9 +357,10 @@ internal static class FilesAssertion
             $"{files.DescribeScope()} should{(rule.Negate ? " not" : string.Empty)} depend on {rule.DescribeObject()}";
         logger.StartCheck(description);
 
-        IReadOnlyList<string> subject = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> subject = files.SelectIn(graph);
         logger.Progress($"selected {subject.Count} file(s)");
-        IReadOnlyList<string> modules = FilesProjection.ExternalModules(files.Graph, rule.ObjectFilters);
+        IReadOnlyList<string> modules = FilesProjection.ExternalModules(graph, rule.ObjectFilters);
         logger.Progress($"object matched {modules.Count} external module(s)");
 
         if (subject.Count == 0 || modules.Count == 0)
@@ -366,7 +371,7 @@ internal static class FilesAssertion
         }
 
         IReadOnlyList<Edge> dependencies =
-            FilesProjection.ExternalDependencies(files.Graph, files.Filters, rule.ObjectFilters);
+            FilesProjection.ExternalDependencies(graph, files.Filters, rule.ObjectFilters);
         logger.Progress($"projected {dependencies.Count} dependency edge(s)");
 
         if (rule.Negate)
@@ -405,7 +410,8 @@ internal static class FilesAssertion
             $"{files.DescribeScope()} should{(negate ? " not" : string.Empty)} {predicatePhrase} '{filter.Pattern.Glob}'";
         logger.StartCheck(rule);
 
-        IReadOnlyList<string> selected = files.Select();
+        Graph graph = ResolveGraph(files, options, logger);
+        IReadOnlyList<string> selected = files.SelectIn(graph);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -421,5 +427,16 @@ internal static class FilesAssertion
             .ToArray();
         logger.Violations(violations);
         return violations;
+    }
+
+    /// <summary>
+    /// Resolves the graph a check runs over — once, with the check's options — and logs its
+    /// extraction diagnostics, so a dependency the graph could not see is visible in the check's log.
+    /// </summary>
+    private static Graph ResolveGraph(Files files, CheckOptions? options, CheckLogger logger)
+    {
+        Graph graph = files.GraphFor(options);
+        logger.Diagnostics(graph);
+        return graph;
     }
 }
