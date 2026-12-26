@@ -16,15 +16,6 @@ code metrics under a threshold. Rules are fluent C# chains that read like a sent
 could write, and they run as ordinary tests under xUnit, NUnit or MSTest. One NuGet package, no
 configuration.
 
-The canonical repository is [dragonsec-ai/ArchUnitNET](https://github.com/dragonsec-ai/ArchUnitNET).
-This implementation was developed by [Robey Beswick](https://github.com/RobeyBeswick) as
-ArchUnitSharp and promoted here on 5 October 2026. Its project names and C# namespaces remain
-`ArchUnitSharp`. The package transition happened with `ArchUnit` 3.0.0: if you used the earlier
-`ArchUnit` 2.4.0-alpha.2 package (namespace `ArchUnitNet`), follow the
-[migration guide](docs/guide/migration.md). The previous implementation,
-including its branches and release tags, is preserved in
-[Deprecated-ArchUnitNET](https://github.com/LukasNiessen/Deprecated-ArchUnitNET).
-
 _Inspired by the amazing ArchUnit library but we are not affiliated with ArchUnit._
 
 [Setup](#-setup) • [Features](#-features) • [Pattern Matching](#-pattern-matching-system) • [Fluent Grammar](#-the-fluent-grammar) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](https://dragonsec-ai.github.io/ArchUnitNET/)
