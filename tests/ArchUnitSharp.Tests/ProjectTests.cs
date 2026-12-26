@@ -254,7 +254,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; private Truck _truck; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
         project.WriteFile("src/Models/Truck.cs", "namespace App.Models { public class Truck { } }");
 
@@ -280,7 +280,7 @@ public class ProjectTests
         project.WriteFile("App.sln", "");
         project.WriteFile(
             "src/App/Program.cs",
-            "using System.Linq; using System.Collections.Generic; namespace App { public class Program { } }");
+            "using System.Linq; using System.Collections.Generic; namespace App { public class Program { private List<int> _values = new(); public int Count() => _values.Count(); } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -303,8 +303,8 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/A.cs", "using Models.Car; namespace App { public class A { } }");
-        project.WriteFile("src/B.cs", "using App; namespace Models.Car { public class B { } }");
+        project.WriteFile("src/A.cs", "using Models.Car; namespace App { public class A { private B _b; } }");
+        project.WriteFile("src/B.cs", "using App; namespace Models.Car { public class B { private A _a; } }");
 
         var location = ProjectLocator.Locate(project.Root);
 
@@ -322,7 +322,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -342,7 +342,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -364,7 +364,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using System.Linq; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using System.Linq; namespace App { public class Program { public int Count(int[] values) => values.Count(); } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -384,7 +384,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using System.Linq; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using System.Linq; namespace App { public class Program { public int Count(int[] values) => values.Count(); } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -576,7 +576,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -595,7 +595,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Infra; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Infra; namespace App { public class Program { private Db _db; } }");
         project.WriteFile("src/Infra/Db.cs", "namespace App.Infra { public class Db { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -616,7 +616,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -652,7 +652,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/features/billing/order.cs", "using App.Legacy; namespace App.Features.Billing { public class Order { } }");
+        project.WriteFile("src/features/billing/order.cs", "using App.Legacy; namespace App.Features.Billing { public class Order { private Old _old; } }");
         project.WriteFile("src/legacy/Old.cs", "namespace App.Legacy { public class Old { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -698,7 +698,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/features/billing/order.cs", "using App.Legacy; namespace App.Features.Billing { public class Order { } }");
+        project.WriteFile("src/features/billing/order.cs", "using App.Legacy; namespace App.Features.Billing { public class Order { private Old _old; } }");
         project.WriteFile("src/legacy/Old.cs", "namespace App.Legacy { public class Old { } }");
 
         var location = ProjectLocator.Locate(project.Root);
@@ -734,7 +734,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/features/billing/order.cs", "using App.Shared; namespace App.Features.Billing { public class Order { } }");
+        project.WriteFile("src/features/billing/order.cs", "using App.Shared; namespace App.Features.Billing { public class Order { private Util _util; } }");
         project.WriteFile("src/shared/Util.cs", "namespace App.Shared { public class Util { } }");
         project.WriteFile("docs/architecture.puml", "component [features/billing]\ncomponent [shared]\n[features/billing] --> [shared]");
 
@@ -754,7 +754,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/features/billing/order.cs", "using App.Shared; namespace App.Features.Billing { public class Order { } }");
+        project.WriteFile("src/features/billing/order.cs", "using App.Shared; namespace App.Features.Billing { public class Order { private Util _util; } }");
         project.WriteFile("src/shared/Util.cs", "namespace App.Shared { public class Util { } }");
         project.WriteFile("docs/architecture.puml", "component [features/billing]\ncomponent [shared]");
 
@@ -776,7 +776,7 @@ public class ProjectTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
 
         var location = ProjectLocator.Locate(project.Root);

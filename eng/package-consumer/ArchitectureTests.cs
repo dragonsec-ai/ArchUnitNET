@@ -11,7 +11,7 @@ public sealed class ArchitectureTests
     public void Forbidden_dependency_fails_then_passes_after_removing_the_import()
     {
         using var fixture = new SourceProject();
-        fixture.Write("src/Domain/Order.cs", "using Demo.Storage; namespace Demo.Domain; public class Order { }");
+        fixture.Write("src/Domain/Order.cs", "using Demo.Storage; namespace Demo.Domain; public class Order { private Store _store; }");
         fixture.Write("src/Storage/Store.cs", "namespace Demo.Storage; public class Store { }");
 
         ICheckable Rule() => Project.ProjectFiles(fixture.Location)
@@ -33,8 +33,8 @@ public sealed class ArchitectureTests
     public void Cycle_fails_then_passes_after_removing_one_edge()
     {
         using var fixture = new SourceProject();
-        fixture.Write("src/Orders/Order.cs", "using Demo.Receipts; namespace Demo.Orders; public class Order { }");
-        fixture.Write("src/Receipts/Receipt.cs", "using Demo.Orders; namespace Demo.Receipts; public class Receipt { }");
+        fixture.Write("src/Orders/Order.cs", "using Demo.Receipts; namespace Demo.Orders; public class Order { private Receipt _receipt; }");
+        fixture.Write("src/Receipts/Receipt.cs", "using Demo.Orders; namespace Demo.Receipts; public class Receipt { private Order _order; }");
 
         ICheckable Rule() => Project.ProjectFiles(fixture.Location).Should().HaveNoCycles();
 
@@ -74,7 +74,7 @@ public sealed class ArchitectureTests
     public void Migration_examples_for_layers_slices_and_graph_work_from_packages()
     {
         using var fixture = new SourceProject();
-        fixture.Write("src/App/Order.cs", "using Demo.Models; namespace Demo.App; public class Order { }");
+        fixture.Write("src/App/Order.cs", "using Demo.Models; namespace Demo.App; public class Order { private Model _model; }");
         fixture.Write("src/Models/Model.cs", "namespace Demo.Models; public class Model { }");
         var location = fixture.Location;
 

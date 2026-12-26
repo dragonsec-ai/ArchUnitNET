@@ -31,6 +31,15 @@ using ArchUnitSharp.Extraction;
 /// once.
 /// </para>
 /// <para>
+/// Every entry point extracts the project's graph when it is called, so a project that cannot be read
+/// fails there. The value it returns resolves its graph again for each check, from the options the
+/// check is given: <see cref="CheckOptions.IgnoreTestCode"/> and
+/// <see cref="CheckOptions.IgnoreGeneratedCode"/> check against the graph without those files, and
+/// <see cref="CheckOptions.ClearCache"/> rebuilds the graph from source first. A graph report resolves
+/// it from the options of <see cref="ArchUnitSharp.Graph.GraphReport.WithCheckOptions"/> when it
+/// renders.
+/// </para>
+/// <para>
 /// Each files selection is wired with a source-text provider that reads a file's content from the
 /// located project's root on demand, which is what an <c>adhere to</c> rule hands its custom
 /// predicate and what a metrics scope's count rules extract their counts from. The read happens
@@ -54,7 +63,7 @@ public static class Project
     /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
     /// <exception cref="TechnicalError">The project cannot be read.</exception>
     public static ArchUnitSharp.Files.Files ProjectFiles(ProjectLocation location) =>
-        new ArchUnitSharp.Files.Files(GraphCache.Get(location), identifier => ReadSource(location, identifier));
+        ArchUnitSharp.Files.Files.FromGraphSource(GraphSource(location), identifier => ReadSource(location, identifier));
 
     /// <summary>
     /// <c>files</c>, the alias of <c>project files</c>: the files of the project located from the
@@ -89,7 +98,7 @@ public static class Project
     /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
     /// <exception cref="TechnicalError">The project cannot be read.</exception>
     public static ArchUnitSharp.Layers.Layers ProjectLayers(ProjectLocation location) =>
-        new ArchUnitSharp.Layers.Layers(GraphCache.Get(location));
+        ArchUnitSharp.Layers.Layers.FromGraphSource(GraphSource(location));
 
     /// <summary>
     /// <c>layers</c>, the alias of <c>project layers</c>: a named-layer policy over the project
@@ -125,7 +134,7 @@ public static class Project
     /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
     /// <exception cref="TechnicalError">The project cannot be read.</exception>
     public static ArchUnitSharp.Graph.GraphReport ProjectGraph(ProjectLocation location) =>
-        new(GraphCache.Get(location));
+        ArchUnitSharp.Graph.GraphReport.FromGraphSource(GraphSource(location));
 
     /// <summary>
     /// <c>graph</c>, the alias of <c>project graph</c>: a report over the dependency graph of the
@@ -161,7 +170,7 @@ public static class Project
     /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
     /// <exception cref="TechnicalError">The project cannot be read.</exception>
     public static ArchUnitSharp.Slices.Slices ProjectSlices(ProjectLocation location) =>
-        new ArchUnitSharp.Slices.Slices(GraphCache.Get(location));
+        ArchUnitSharp.Slices.Slices.FromGraphSource(GraphSource(location));
 
     /// <summary>
     /// <c>slices</c>, the alias of <c>project slices</c>: a slicing policy over the project located
@@ -198,7 +207,7 @@ public static class Project
     /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
     /// <exception cref="TechnicalError">The project cannot be read.</exception>
     public static ArchUnitSharp.Metrics.Metrics ProjectMetrics(ProjectLocation location) =>
-        new ArchUnitSharp.Metrics.Metrics(GraphCache.Get(location), identifier => ReadSource(location, identifier));
+        ArchUnitSharp.Metrics.Metrics.FromGraphSource(GraphSource(location), identifier => ReadSource(location, identifier));
 
     /// <summary>
     /// <c>metrics</c>, the alias of <c>project metrics</c>: a count-, cohesion-, distance- and
@@ -260,6 +269,22 @@ public static class Project
             + "nothing. Select the class's source file instead — "
             + $"Project.Metrics().ForClassesMatching(\"*.{type.Name}\") — to run the rule over the "
             + "real extracted facts.");
+
+    /// <summary>
+    /// The graph source every entry point wires: the located project's graph for the options of the
+    /// check that resolves it, through the graph cache. The default graph is extracted now, so a
+    /// project that cannot be read fails at the entry point rather than at its first check.
+    /// </summary>
+    /// <param name="location">The project to analyse. Must not be <see langword="null"/>.</param>
+    /// <returns>The graph source the entry point's fluent value resolves its graph from.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="location"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TechnicalError">The project cannot be read.</exception>
+    private static Func<CheckOptions?, ArchUnitSharp.Common.Extraction.Graph> GraphSource(ProjectLocation location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        GraphCache.Get(location);
+        return options => GraphCache.Get(location, checkOptions: options);
+    }
 
     /// <summary>
     /// The source-text provider's disk half: reads one file's full text, given its project-relative

@@ -23,7 +23,7 @@ wins.
 | `IncludingExternalDependencies()` | include edges whose target lies outside the project |
 | `IncludingSelfDependencies()` | include the per-file self-edge every file carries |
 | `Titled(title)` | the snapshot's title |
-| `WithCheckOptions(options)` | the options the rule terminal honours when the scope matched nothing |
+| `WithCheckOptions(options)` | the options the report is built with (`IgnoreTestCode`, `IgnoreGeneratedCode` and `ClearCache` choose the graph) and that the rule terminal honours when the scope matched nothing |
 
 External dependencies are excluded by default, and self dependencies with them; both are explicit
 opt-ins.

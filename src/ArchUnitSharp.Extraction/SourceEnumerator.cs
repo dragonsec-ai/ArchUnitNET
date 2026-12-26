@@ -60,6 +60,40 @@ public static class SourceEnumerator
         ArgumentNullException.ThrowIfNull(location);
 
         string root = Path.GetFullPath(location.Root);
+        var files = new List<SourceFile>();
+        foreach (string file in Walk(location, options, "*.cs"))
+        {
+            string identifier = PathNormaliser.Normalise(Path.GetRelativePath(root, file));
+            files.Add(new SourceFile(identifier, PathNormaliser.Normalise(file)));
+        }
+
+        files.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Identifier, right.Identifier));
+        return files.ToArray();
+    }
+
+    /// <summary>
+    /// Enumerates the C# project files (<c>*.csproj</c>) under <paramref name="location"/>'s root with
+    /// the same pruning and symlink rules as <see cref="Enumerate"/>: absolute, forward-slash paths,
+    /// sorted ordinally. Extraction reads them to bind each file against its own project's
+    /// references.
+    /// </summary>
+    /// <param name="location">The project to enumerate. Must not be <see langword="null"/>.</param>
+    /// <param name="options">The exclusion options; <see langword="null"/> means <see cref="SourceEnumerationOptions.DefaultExcludedDirectories"/>.</param>
+    /// <returns>The project files' absolute paths, sorted.</returns>
+    /// <exception cref="TechnicalError">The project root does not exist, or the tree cannot be read.</exception>
+    internal static IReadOnlyList<string> EnumerateProjectFiles(ProjectLocation location, SourceEnumerationOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        return Walk(location, options, "*.csproj")
+            .Select(PathNormaliser.Normalise)
+            .OrderBy(static path => path, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static List<string> Walk(ProjectLocation location, SourceEnumerationOptions? options, string pattern)
+    {
+        string root = Path.GetFullPath(location.Root);
 
         if (!Directory.Exists(root))
         {
@@ -70,7 +104,7 @@ public static class SourceEnumerator
             options?.ExcludedDirectories ?? SourceEnumerationOptions.DefaultExcludedDirectories,
             StringComparer.OrdinalIgnoreCase);
 
-        var files = new List<SourceFile>();
+        var files = new List<string>();
         try
         {
             var pending = new Stack<string>();
@@ -88,11 +122,7 @@ public static class SourceEnumerator
                     }
                 }
 
-                foreach (string file in Directory.EnumerateFiles(directory, "*.cs", _fileOptions))
-                {
-                    string identifier = PathNormaliser.Normalise(Path.GetRelativePath(root, file));
-                    files.Add(new SourceFile(identifier, PathNormaliser.Normalise(file)));
-                }
+                files.AddRange(Directory.EnumerateFiles(directory, pattern, _fileOptions));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -100,8 +130,7 @@ public static class SourceEnumerator
             throw new TechnicalError($"Failed to enumerate source files under '{location.Root}'.", exception);
         }
 
-        files.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Identifier, right.Identifier));
-        return files.ToArray();
+        return files;
     }
 
     private static bool IsReparsePoint(string path) =>

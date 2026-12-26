@@ -1,72 +1,51 @@
 namespace ArchUnitSharp.Extraction;
 
-using System.Collections.Immutable;
 using ArchUnitSharp.Common.Extraction;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// Resolves the <c>using</c> directives of a project's source files to targets, producing the import
-/// <see cref="Edge"/>s of the dependency graph: an edge from each file to every file that declares
-/// the namespace or type its directives reference, or to an external target when nothing in the
-/// project does. The pure half of extraction: source texts in, edges out, no filesystem.
+/// Binds the references of a set of source files with the C# compiler, producing the dependency
+/// <see cref="Edge"/>s of the graph: an edge from each file to every file that declares a type or
+/// member it uses, or to the external namespace of a framework type it uses. The pure half of
+/// extraction for loose files: source texts in, edges out, no project files read.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Resolution uses Roslyn's own compiler: the files' syntax trees are parsed into a
-/// <see cref="CSharpCompilation"/> and each directive's name is bound through the semantic model, so
-/// the language's resolver — not path arithmetic on import strings — decides what the name refers to.
-/// A directive whose name binds to a namespace or type the project declares yields one edge per file
-/// declaring it; one that binds to nothing yields an external edge whose target is the name as
-/// written.
+/// The files are compiled together as one project against the running .NET's reference assemblies
+/// (and ASP.NET Core's, when installed), with no global usings and the preprocessor symbols of a
+/// Debug build of the running .NET (<c>DEBUG</c>, <c>TRACE</c>, <c>NET</c>, <c>NET10_0</c>, …). The
+/// compiler's semantic model decides what each name refers to, so a fully qualified name, a type in
+/// the file's own namespace, an extension method, an attribute and a <c>typeof</c>/<c>nameof</c>/
+/// <c>is</c> operand are dependencies, and an unused <c>using</c> directive is not. Each reference
+/// is charged to the file that declares the member used, or to every file of a partial type when the
+/// type itself is named. A name that binds to nothing creates no edge.
 /// </para>
 /// <para>
-/// A file whose source fails to parse is skipped: it contributes no edges and its namespaces are not
-/// resolvable targets, so a directive that would have bound to it binds to nothing and becomes
-/// external. A file with only warnings parses normally.
+/// This entry point knows nothing about project files; a project-aware extraction (one compilation
+/// per <c>.csproj</c>, with its references, implicit usings and symbols) is what
+/// <see cref="GraphCache"/> runs. A file with syntax errors is still bound: the compiler's tolerant
+/// parse keeps every reference it can read.
 /// </para>
 /// <para>
-/// Conditional compilation is decided by Roslyn's own rules under a deliberate, documented symbol
-/// set: the trees are parsed with <see cref="CSharpParseOptions"/> carrying no preprocessor symbols
-/// at all. This resolver is the pure half of extraction and has no access to the project's build
-/// configuration, so it cannot know the real <c>DefineConstants</c>; it treats every symbol as
-/// undefined. A <c>using</c> inside a <c>#if</c>/<c>#else</c> region whose condition is false under
-/// that empty set is inactive — its text is disabled trivia, not a directive — and produces no edge;
-/// one under a condition that is true is collected. Relative to any one real build this can both omit
-/// edges a build would have and add edges a build omits, which is the documented over-approximation
-/// rather than a silent accident.
+/// A per-line ignore convention excludes references: a <c>// archunit: ignore</c> comment trailing
+/// a line, or standing alone on the line above it, drops that line's references, and one marking a
+/// <c>using</c> directive drops what the directive imports. See <see cref="IgnoreDirectiveReader"/>
+/// for the full convention, including scoping to named namespaces.
 /// </para>
 /// <para>
-/// A per-line ignore convention excludes a single directive from the graph: a
-/// <c>// archunit: ignore</c> comment on the directive's own line, or on the line immediately above
-/// it, drops the directive entirely — it produces no edge, internal or external. The directive can
-/// be scoped to named namespaces by listing them after <c>ignore</c> —
-/// <c>// archunit: ignore MyApp.Models</c> — which drops the directive only when its referenced name
-/// is one of the listed names or lies beneath one. See <see cref="IgnoreDirectiveReader"/> for the
-/// full convention.
-/// </para>
-/// <para>
-/// Edges are returned sorted by source, then target, then import kind, so the output is stable and
-/// reports built from it are reproducible. Parallel edges are not merged here and self-edges are not
-/// added here; <see cref="ImportEdgeNormaliser"/> turns this raw output into the canonical edge set.
-/// </para>
-/// <para>
-/// This type is stateless and safe for concurrent use. The list it returns is a fresh copy on every
-/// call, and the <see cref="Edge"/> values in it are immutable.
+/// Edges are returned sorted by source, then target, each with <see cref="ImportKind.Reference"/>.
+/// Self-edges are not added here; <see cref="ImportEdgeNormaliser"/> turns this raw output into the
+/// canonical edge set. This type is stateless and safe for concurrent use. The list it returns is a
+/// fresh copy on every call, and the <see cref="Edge"/> values in it are immutable.
 /// </para>
 /// </remarks>
 public static class ImportResolver
 {
-    private static readonly CSharpParseOptions ParseOptions =
-        CSharpParseOptions.Default.WithPreprocessorSymbols(ImmutableArray<string>.Empty);
-
     /// <summary>
-    /// Resolves the directives of the given source files and returns the import edges they imply.
+    /// Binds the given source files and returns the dependency edges their references imply.
     /// </summary>
-    /// <param name="sourceFiles">The project's source files, in the order their codes are supplied. Must not be <see langword="null"/>.</param>
+    /// <param name="sourceFiles">The source files, in the order their codes are supplied. Must not be <see langword="null"/>.</param>
     /// <param name="sourceCodes">Each file's source text, matching <paramref name="sourceFiles"/> element for element. Must not be <see langword="null"/>.</param>
-    /// <returns>The import edges implied by the files' directives, sorted.</returns>
+    /// <returns>The dependency edges implied by the files' references, sorted.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="sourceFiles"/> or <paramref name="sourceCodes"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="sourceCodes"/> has a different number of entries than <paramref name="sourceFiles"/>, or contains a <see langword="null"/> entry.</exception>
     public static IReadOnlyList<Edge> Resolve(
@@ -82,96 +61,13 @@ public static class ImportResolver
                 nameof(sourceCodes));
         }
 
-        var parsed = new List<(SourceFile File, SyntaxTree Tree)>(sourceFiles.Count);
-        for (int index = 0; index < sourceFiles.Count; index++)
+        if (sourceCodes.Any(static code => code is null))
         {
-            string code = sourceCodes[index]
-                ?? throw new ArgumentException(
-                    $"{nameof(sourceCodes)} must not contain a null entry.",
-                    nameof(sourceCodes));
-            parsed.Add((sourceFiles[index], CSharpSyntaxTree.ParseText(code, ParseOptions, path: sourceFiles[index].AbsolutePath)));
+            throw new ArgumentException(
+                $"{nameof(sourceCodes)} must not contain a null entry.",
+                nameof(sourceCodes));
         }
 
-        var resolvable = parsed
-            .Where(static entry => !ImportParser.HasErrors(entry.Tree))
-            .ToArray();
-
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "ArchUnitSharpExtraction",
-            resolvable.Select(static entry => entry.Tree),
-            references: Array.Empty<MetadataReference>());
-
-        var identifierByTree = new Dictionary<SyntaxTree, string>();
-        foreach ((SourceFile file, SyntaxTree tree) in resolvable)
-        {
-            identifierByTree[tree] = file.Identifier;
-        }
-
-        var edges = new List<Edge>();
-        foreach ((SourceFile file, SyntaxTree tree) in resolvable)
-        {
-            SemanticModel model = compilation.GetSemanticModel(tree);
-            foreach (UsingDirectiveSyntax directive in UsingDirectiveReader.Collect(tree))
-            {
-                if (IgnoreDirectiveReader.ShouldIgnore(directive))
-                {
-                    continue;
-                }
-
-                (ImportKind kind, string name) = UsingDirectiveReader.Describe(directive);
-                ISymbol? symbol = model.GetSymbolInfo(directive.Name!).Symbol;
-
-                if (symbol is INamespaceSymbol or ITypeSymbol)
-                {
-                    string[] targets = DeclaringFileIdentifiers(symbol, identifierByTree);
-                    if (targets.Length > 0)
-                    {
-                        foreach (string target in targets)
-                        {
-                            edges.Add(new Edge(file.Identifier, target, external: false, kind));
-                        }
-
-                        continue;
-                    }
-                }
-
-                edges.Add(new Edge(file.Identifier, name, external: true, kind));
-            }
-        }
-
-        edges.Sort(static (left, right) =>
-        {
-            int source = StringComparer.Ordinal.Compare(left.Source, right.Source);
-            if (source != 0)
-            {
-                return source;
-            }
-
-            int target = StringComparer.Ordinal.Compare(left.Target, right.Target);
-            if (target != 0)
-            {
-                return target;
-            }
-
-            return left.ImportKinds.CompareTo(right.ImportKinds);
-        });
-
-        return edges.ToArray();
-    }
-
-    private static string[] DeclaringFileIdentifiers(
-        ISymbol symbol,
-        IReadOnlyDictionary<SyntaxTree, string> identifierByTree)
-    {
-        var identifiers = new HashSet<string>(StringComparer.Ordinal);
-        foreach (SyntaxReference reference in symbol.DeclaringSyntaxReferences)
-        {
-            if (identifierByTree.TryGetValue(reference.SyntaxTree, out string? identifier))
-            {
-                identifiers.Add(identifier);
-            }
-        }
-
-        return identifiers.ToArray();
+        return SemanticResolver.Resolve(sourceFiles, sourceCodes, Array.Empty<MsBuildProject>(), new List<string>());
     }
 }

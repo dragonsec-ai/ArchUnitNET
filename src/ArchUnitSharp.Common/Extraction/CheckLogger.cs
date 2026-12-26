@@ -6,7 +6,8 @@ using System.Globalization;
 /// The fixed-vocabulary logger one check runs with, built from <see cref="CheckOptions"/>: the only
 /// things a check may log are that it started (<see cref="StartCheck"/>), that it ended
 /// (<see cref="EndCheck"/>), its progress (<see cref="Progress"/>), its violations
-/// (<see cref="Violation"/>) and the metrics it measured (<see cref="Metric"/>). A line is recorded
+/// (<see cref="Violation"/>), the metrics it measured (<see cref="Metric"/>) and the diagnostics of
+/// the graph it checked (<see cref="Diagnostic"/>). A line is recorded
 /// only when its level is at or above the threshold <see cref="CheckOptions.Logging"/> names, so the
 /// default, <see cref="LoggingLevel.None"/>, records nothing.
 /// </summary>
@@ -112,6 +113,28 @@ internal sealed class CheckLogger
         foreach (Violation violation in violations)
         {
             Violation(violation);
+        }
+    }
+
+    /// <summary>
+    /// <c>log diagnostic</c>: one way the graph the check runs over is less complete than the code,
+    /// as reported by the extraction (see <see cref="Graph.Diagnostics"/>). A
+    /// <see cref="LoggingLevel.Warn"/> line, because a dependency the graph cannot see is one no rule
+    /// can flag.
+    /// </summary>
+    /// <param name="message">The diagnostic in prose.</param>
+    internal void Diagnostic(string message) => Log(LoggingLevel.Warn, $"diagnostic: {message}");
+
+    /// <summary>
+    /// <c>log diagnostic</c> for every diagnostic of <paramref name="graph"/>, in order.
+    /// </summary>
+    /// <param name="graph">The graph the check runs over. Must not be <see langword="null"/>.</param>
+    internal void Diagnostics(Graph graph)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        foreach (string diagnostic in graph.Diagnostics)
+        {
+            Diagnostic(diagnostic);
         }
     }
 

@@ -44,7 +44,7 @@ using ArchUnitSharp.Metrics.Projection;
 /// </remarks>
 public sealed class Metrics
 {
-    private readonly Graph _graph;
+    private readonly Func<CheckOptions?, Graph> _graphSource;
     private readonly Filter[] _fileFilters;
     private readonly Filter[] _classFilters;
     private readonly Func<string, string> _sourceText;
@@ -60,7 +60,7 @@ public sealed class Metrics
     public Metrics(Graph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        _graph = graph;
+        _graphSource = _ => graph;
         _fileFilters = Array.Empty<Filter>();
         _classFilters = Array.Empty<Filter>();
         _sourceText = NoSource;
@@ -80,21 +80,43 @@ public sealed class Metrics
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(sourceText);
-        _graph = graph;
+        _graphSource = _ => graph;
         _fileFilters = Array.Empty<Filter>();
         _classFilters = Array.Empty<Filter>();
         _sourceText = sourceText;
         _lastSelectorWasClass = false;
     }
 
+    /// <summary>
+    /// Creates a scope whose graph is resolved per check from <paramref name="graphSource"/>, so the
+    /// check's <see cref="CheckOptions"/> can select the graph (for example one without test code),
+    /// and whose source text is read through <paramref name="sourceText"/>. Internal: the composition
+    /// root wires both from the located project.
+    /// </summary>
+    /// <param name="graphSource">Returns the graph to check against for the given options. Must not be <see langword="null"/>.</param>
+    /// <param name="sourceText">The source-text provider. Must not be <see langword="null"/>.</param>
+    /// <returns>A scope over every file, with no selectors applied.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="graphSource"/> or <paramref name="sourceText"/> is <see langword="null"/>.</exception>
+    internal static Metrics FromGraphSource(Func<CheckOptions?, Graph> graphSource, Func<string, string> sourceText)
+    {
+        ArgumentNullException.ThrowIfNull(graphSource);
+        ArgumentNullException.ThrowIfNull(sourceText);
+        return new Metrics(
+            graphSource,
+            Array.Empty<Filter>(),
+            Array.Empty<Filter>(),
+            sourceText,
+            lastSelectorWasClass: false);
+    }
+
     private Metrics(
-        Graph graph,
+        Func<CheckOptions?, Graph> graphSource,
         Filter[] fileFilters,
         Filter[] classFilters,
         Func<string, string> sourceText,
         bool lastSelectorWasClass)
     {
-        _graph = graph;
+        _graphSource = graphSource;
         _fileFilters = fileFilters;
         _classFilters = classFilters;
         _sourceText = sourceText;
@@ -235,14 +257,14 @@ public sealed class Metrics
     /// exactly the files that match all of them. The returned list is a fresh copy on every call.
     /// </summary>
     /// <returns>The selected files' identifiers, sorted.</returns>
-    public IReadOnlyList<string> SelectFiles() => MetricsProjection.SelectFiles(_graph, _fileFilters);
+    public IReadOnlyList<string> SelectFiles() => MetricsProjection.SelectFiles(_graphSource(null), _fileFilters);
 
     private Metrics AddFile(Filter filter)
     {
         var filters = new Filter[_fileFilters.Length + 1];
         Array.Copy(_fileFilters, filters, _fileFilters.Length);
         filters[_fileFilters.Length] = filter;
-        return new Metrics(_graph, filters, _classFilters, _sourceText, lastSelectorWasClass: false);
+        return new Metrics(_graphSource, filters, _classFilters, _sourceText, lastSelectorWasClass: false);
     }
 
     private Metrics AddClass(Filter filter)
@@ -250,7 +272,7 @@ public sealed class Metrics
         var filters = new Filter[_classFilters.Length + 1];
         Array.Copy(_classFilters, filters, _classFilters.Length);
         filters[_classFilters.Length] = filter;
-        return new Metrics(_graph, _fileFilters, filters, _sourceText, lastSelectorWasClass: true);
+        return new Metrics(_graphSource, _fileFilters, filters, _sourceText, lastSelectorWasClass: true);
     }
 
     /// <summary>
@@ -279,12 +301,12 @@ public sealed class Metrics
         {
             var classFilters = (Filter[])_classFilters.Clone();
             classFilters[^1] = replacement;
-            return new Metrics(_graph, _fileFilters, classFilters, _sourceText, lastSelectorWasClass: true);
+            return new Metrics(_graphSource, _fileFilters, classFilters, _sourceText, lastSelectorWasClass: true);
         }
 
         var fileFilters = (Filter[])_fileFilters.Clone();
         fileFilters[^1] = replacement;
-        return new Metrics(_graph, fileFilters, _classFilters, _sourceText, lastSelectorWasClass: false);
+        return new Metrics(_graphSource, fileFilters, _classFilters, _sourceText, lastSelectorWasClass: false);
     }
 
     /// <summary>
@@ -298,10 +320,13 @@ public sealed class Metrics
             + "run metric rules.");
 
     /// <summary>
-    /// The project's dependency graph this scope draws its files from. Internal: the metric rules read
-    /// it to compute the scope's file selection.
+    /// The project's dependency graph this scope draws its files from when checked with
+    /// <paramref name="options"/>. Internal: the metric rules resolve it once per check to compute the
+    /// scope's file selection.
     /// </summary>
-    internal Graph Graph => _graph;
+    /// <param name="options">The options of the check; <see langword="null"/> means the defaults.</param>
+    /// <returns>The graph to check against.</returns>
+    internal Graph GraphFor(CheckOptions? options) => _graphSource(options);
 
     /// <summary>
     /// The scope's file selectors, in the order they were applied. Internal: the metric rules read

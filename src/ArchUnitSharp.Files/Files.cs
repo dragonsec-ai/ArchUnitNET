@@ -27,6 +27,13 @@ using ArchUnitSharp.Common.Extraction;
 /// seeing another's selectors. This type is immutable and safe for concurrent use.
 /// </para>
 /// <para>
+/// A selection built by the entry points also carries a graph source: the assertion asks it for the
+/// graph once per check, with that check's <see cref="CheckOptions"/>, so
+/// <see cref="CheckOptions.ClearCache"/>, <see cref="CheckOptions.IgnoreTestCode"/> and
+/// <see cref="CheckOptions.IgnoreGeneratedCode"/> take effect through the fluent API. A selection
+/// built from a bare <see cref="Graph"/> checks exactly that graph.
+/// </para>
+/// <para>
 /// A selection also carries a source-text provider, the boundary through which the <c>adhere to</c>
 /// predicate reads each file's content. The provider is wired by the composition root — the entry
 /// points build it from the located project — and a selection built from a bare <see cref="Graph"/>
@@ -36,7 +43,7 @@ using ArchUnitSharp.Common.Extraction;
 /// </remarks>
 public sealed class Files
 {
-    private readonly Graph _graph;
+    private readonly Func<CheckOptions?, Graph> _graphSource;
     private readonly Filter[] _filters;
     private readonly Func<string, string> _sourceText;
 
@@ -51,7 +58,7 @@ public sealed class Files
     public Files(Graph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        _graph = graph;
+        _graphSource = _ => graph;
         _filters = Array.Empty<Filter>();
         _sourceText = NoSource;
     }
@@ -69,14 +76,31 @@ public sealed class Files
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(sourceText);
-        _graph = graph;
+        _graphSource = _ => graph;
         _filters = Array.Empty<Filter>();
         _sourceText = sourceText;
     }
 
-    private Files(Graph graph, Filter[] filters, Func<string, string> sourceText)
+    /// <summary>
+    /// Creates a selection over every file of the graph <paramref name="graphSource"/> returns for a
+    /// check's options, whose source text is read through <paramref name="sourceText"/>. Internal: the
+    /// composition root wires a graph source that extracts (or reuses) the located project's graph
+    /// for the options each check runs with.
+    /// </summary>
+    /// <param name="graphSource">Returns the graph for a check's options; called once per check. Must not be <see langword="null"/>.</param>
+    /// <param name="sourceText">The source-text provider. Must not be <see langword="null"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="graphSource"/> or <paramref name="sourceText"/> is <see langword="null"/>.</exception>
+    /// <returns>A selection of every file, with no selectors applied.</returns>
+    internal static Files FromGraphSource(Func<CheckOptions?, Graph> graphSource, Func<string, string> sourceText)
     {
-        _graph = graph;
+        ArgumentNullException.ThrowIfNull(graphSource);
+        ArgumentNullException.ThrowIfNull(sourceText);
+        return new Files(graphSource, Array.Empty<Filter>(), sourceText);
+    }
+
+    private Files(Func<CheckOptions?, Graph> graphSource, Filter[] filters, Func<string, string> sourceText)
+    {
+        _graphSource = graphSource;
         _filters = filters;
         _sourceText = sourceText;
     }
@@ -190,7 +214,13 @@ public sealed class Files
     /// match all of them. The returned list is a fresh copy on every call.
     /// </summary>
     /// <returns>The selected files' identifiers, sorted.</returns>
-    public IReadOnlyList<string> Select() => Projection.FilesProjection.Select(_graph, _filters);
+    public IReadOnlyList<string> Select() => SelectIn(GraphFor(null));
+
+    /// <summary>
+    /// The identifiers of the files this selection names in <paramref name="graph"/>, sorted
+    /// ordinally. Internal: an assertion resolves its check's graph once and selects from it.
+    /// </summary>
+    internal IReadOnlyList<string> SelectIn(Graph graph) => Projection.FilesProjection.Select(graph, _filters);
 
     /// <summary>
     /// The cycles of this selection's projected dependency graph: the closed file path of every
@@ -198,15 +228,15 @@ public sealed class Files
     /// A cycle is reported only when every file it passes through is selected. Internal: the cycles
     /// rule's terminal consumes it through the assertion.
     /// </summary>
-    internal IReadOnlyList<IReadOnlyList<string>> Cycles() =>
-        Projection.FilesProjection.Cycles(_graph, _filters);
+    internal IReadOnlyList<IReadOnlyList<string>> Cycles(Graph graph) =>
+        Projection.FilesProjection.Cycles(graph, _filters);
 
     private Files Add(Filter filter)
     {
         var filters = new Filter[_filters.Length + 1];
         Array.Copy(_filters, filters, _filters.Length);
         filters[_filters.Length] = filter;
-        return new Files(_graph, filters, _sourceText);
+        return new Files(_graphSource, filters, _sourceText);
     }
 
     /// <summary>
@@ -230,7 +260,7 @@ public sealed class Files
     {
         var filters = (Filter[])_filters.Clone();
         filters[^1] = replacement;
-        return new Files(_graph, filters, _sourceText);
+        return new Files(_graphSource, filters, _sourceText);
     }
 
     /// <summary>
@@ -253,11 +283,15 @@ public sealed class Files
             + "run adhere-to rules.");
 
     /// <summary>
-    /// The project's dependency graph this selection draws its files from. Internal: the depend-on
-    /// assertions read it to compute the object's files or external modules and the dependencies
-    /// between the two.
+    /// The project's dependency graph this selection draws its files from, for one check's options:
+    /// for a selection built by the entry points, the located project's graph with the options'
+    /// cache bypass and analysis toggles applied; for one built from a bare graph, that graph.
+    /// Internal: every assertion resolves it once per check and reads its files, dependencies and
+    /// diagnostics from it.
     /// </summary>
-    internal Graph Graph => _graph;
+    /// <param name="options">The check's options; <see langword="null"/> means the defaults.</param>
+    /// <returns>The graph the check runs over.</returns>
+    internal Graph GraphFor(CheckOptions? options) => _graphSource(options);
 
     /// <summary>
     /// The scope's selectors, in the order they were applied. Internal: the depend-on assertions read

@@ -47,7 +47,7 @@ using ArchUnitSharp.Graph.Rendering;
 /// </remarks>
 public sealed class GraphReport : ICheckable
 {
-    private readonly ArchUnitSharp.Common.Extraction.Graph _graph;
+    private readonly Func<CheckOptions?, ArchUnitSharp.Common.Extraction.Graph> _graphSource;
     private readonly GraphQueryOptions _options;
 
     /// <summary>
@@ -59,13 +59,30 @@ public sealed class GraphReport : ICheckable
     public GraphReport(ArchUnitSharp.Common.Extraction.Graph graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        _graph = graph;
+        _graphSource = _ => graph;
         _options = GraphQueryOptions.Default;
     }
 
-    private GraphReport(ArchUnitSharp.Common.Extraction.Graph graph, GraphQueryOptions options)
+    /// <summary>
+    /// Creates a report query with the default options whose graph is resolved from
+    /// <paramref name="graphSource"/> with the check options in force — the query's own (see
+    /// <see cref="WithCheckOptions"/>) for <see cref="Build"/> and the render forms, the ones passed
+    /// to <see cref="Check(CheckOptions?)"/> for a check — so the analysis toggles can select the
+    /// graph (for example one without test code). The entry points use this; a query built from a
+    /// fixed graph ignores the options when resolving its graph.
+    /// </summary>
+    /// <param name="graphSource">Returns the graph to report on for the given options. Must not be <see langword="null"/>.</param>
+    /// <returns>A report query with the default options.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="graphSource"/> is <see langword="null"/>.</exception>
+    internal static GraphReport FromGraphSource(Func<CheckOptions?, ArchUnitSharp.Common.Extraction.Graph> graphSource)
     {
-        _graph = graph;
+        ArgumentNullException.ThrowIfNull(graphSource);
+        return new GraphReport(graphSource, GraphQueryOptions.Default);
+    }
+
+    private GraphReport(Func<CheckOptions?, ArchUnitSharp.Common.Extraction.Graph> graphSource, GraphQueryOptions options)
+    {
+        _graphSource = graphSource;
         _options = options;
     }
 
@@ -191,7 +208,10 @@ public sealed class GraphReport : ICheckable
 
     /// <summary>
     /// <c>with check options</c>: the options bag the rule terminal honours when the snapshot's scope
-    /// matched nothing. Returns a new <see cref="GraphReport"/>; the current query is unchanged.
+    /// matched nothing. For a query built by the entry points, its analysis toggles
+    /// (<see cref="CheckOptions.IgnoreTestCode"/>, <see cref="CheckOptions.IgnoreGeneratedCode"/>) and
+    /// <see cref="CheckOptions.ClearCache"/> also select the graph the snapshot is built from. Returns a
+    /// new <see cref="GraphReport"/>; the current query is unchanged.
     /// </summary>
     /// <param name="options">The check options. Must not be <see langword="null"/>.</param>
     /// <returns>A new query carrying the given check options.</returns>
@@ -209,7 +229,7 @@ public sealed class GraphReport : ICheckable
     /// the same query always builds the identical snapshot.
     /// </summary>
     /// <returns>The snapshot the query describes.</returns>
-    public GraphSnapshot Build() => GraphProjection.Build(_graph, _options);
+    public GraphSnapshot Build() => GraphProjection.Build(_graphSource(_options.CheckOptions), _options);
 
     /// <summary>
     /// Checks that the query's scope matched some files. A scope that matched nothing is an
@@ -224,10 +244,12 @@ public sealed class GraphReport : ICheckable
         CheckOptions effective = options ?? _options.CheckOptions;
         return CheckLogging.Run(effective, logger =>
         {
+            ArchUnitSharp.Common.Extraction.Graph graph = _graphSource(effective);
+            logger.Diagnostics(graph);
             string description = DescribeScope();
             logger.StartCheck(description);
 
-            IReadOnlyList<string> scope = GraphProjection.Select(_graph, _options);
+            IReadOnlyList<string> scope = GraphProjection.Select(graph, _options);
             logger.Progress($"scope matched {scope.Count} file(s)");
 
             if (scope.Count == 0)
@@ -378,7 +400,7 @@ public sealed class GraphReport : ICheckable
     }
 
     private GraphReport With(Func<GraphQueryOptions, GraphQueryOptions> transform) =>
-        new(_graph, transform(_options));
+        new(_graphSource, transform(_options));
 
     private static CollapseRule[] Append(CollapseRule[] rules, CollapseRule rule)
     {

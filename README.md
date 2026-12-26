@@ -58,17 +58,17 @@ public class ArchitectureTests
     public void Web_must_not_depend_on_Persistence()
     {
         Project.ProjectFiles()
-            .InFolder("src/Web")
+            .InFolder("src/Web/**")
             .ShouldNot()
             .DependOn()
-            .InFolder("src/Persistence")
+            .InFolder("src/Persistence/**")
             .AssertPasses();
     }
 }
 ```
 
-The chain reads as one sentence: *project files in folder 'src/Web' should not depend on files in
-folder 'src/Persistence'*. When the rule fails, the assertion throws with a report naming each
+The chain reads as one sentence: *project files in folder 'src/Web/\*\*' should not depend on files
+in folder 'src/Persistence/\*\*'*. When the rule fails, the assertion throws with a report naming each
 offending dependency, and `dotnet test` shows it as a failed test.
 
 Globs are anchored: `InFolder("src/Web")` selects the files directly in `src/Web`, and
@@ -163,7 +163,7 @@ or configure for any framework. The static form works the same way everywhere:
 
 ```csharp
 RuleAssert.Passes(
-    Project.ProjectFiles().InFolder("src/Web").ShouldNot().DependOn().InFolder("src/Persistence"));
+    Project.ProjectFiles().InFolder("src/Web/**").ShouldNot().DependOn().InFolder("src/Persistence/**"));
 ```
 
 `.AssertFails()` / `RuleAssert.Fails(rule)` assert the opposite, which helps when you test a rule
@@ -219,12 +219,13 @@ Project.ProjectFiles()
 
 The scope is the subject of the rule. The object of `should depend on files` is the file selection
 the subject may or must not depend on; `should depend on external modules` matches the targets of
-external edges by module name as written (`System.Linq` for `using System.Linq;`), so a third-party
-policy is one chain:
+external edges by module name, the namespace of the framework or package type the code uses
+(`System.Net.Http` for `HttpClient`, however the file imports it), so a third-party policy is one
+chain:
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/domain")
+    .InFolder("src/domain/**")
     .ShouldNot()
     .DependOnExternalModules()
     .Matching("Newtonsoft.Json")
@@ -236,7 +237,7 @@ full source text and non-blank line count:
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/services")
+    .InFolder("src/services/**")
     .Should()
     .AdhereTo(file => file.NonBlankLineCount < 300, "services must stay below 300 non-blank lines")
     .AssertPasses();
@@ -249,8 +250,8 @@ Naming and location rules use `HaveName`, `BeInFolder` and `BeInPath`. Guide:
 
 ```csharp
 Project.Layers()
-    .Layer("App").DefinedByFolder("src/App")
-    .Layer("Models").DefinedByFolder("src/Models")
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
     .WhereLayer("App").MayOnlyDependOnLayers("Models")
     .AssertPasses();
 ```
@@ -447,8 +448,11 @@ a result if you want ANSI colour. To work with violations as data instead, call 
 | Property | Default | What it controls |
 | --- | --- | --- |
 | `AllowEmptyTests` | `false` | whether a rule that matches nothing is allowed to pass; when `false` it is an `EmptyTestViolation` |
-| `Logging` | `None` | how much a check logs while it runs; levels are `None`, `Debug`, `Info`, `Warn`, `Error` |
+| `Logging` | `None` | how much a check logs while it runs; levels are `None`, `Debug`, `Info`, `Warn`, `Error`. With `Warn`, `Info` or `Debug` the log also lists the graph's diagnostics: what the analysis could not resolve, such as an unrestored project |
 | `LogFile` | `null` | the optional file a check's log is written to, so a CI run can archive the log as a build artifact |
+| `ClearCache` | `false` | whether the extraction cache is bypassed so the graph is rebuilt from source |
+| `IgnoreTestCode` | `false` | whether files in test folders, and their dependencies, are excluded from the analysis |
+| `IgnoreGeneratedCode` | `false` | whether generated source files (such as `*.g.cs` and `*.designer.cs`), and their dependencies, are excluded |
 
 ```csharp
 var options = new CheckOptions
@@ -458,10 +462,10 @@ var options = new CheckOptions
 };
 
 Project.ProjectFiles()
-    .InFolder("src/Web")
+    .InFolder("src/Web/**")
     .ShouldNot()
     .DependOn()
-    .InFolder("src/Persistence")
+    .InFolder("src/Persistence/**")
     .AssertPasses(options);
 ```
 
@@ -471,8 +475,10 @@ empty tests only when an empty result is genuinely valid.
 
 The dependency graph is extracted once per project and cached for the rest of the process. If your
 tests edit source files between checks, call `GraphCache.Clear()` (namespace `ArchUnitSharp.Extraction`)
-to rebuild it. `CheckOptions` also declares `ClearCache`, `IgnoreTestCode` and `IgnoreGeneratedCode`,
-but the fluent entry points don't apply them yet (see [Limitations](#-limitations)).
+to rebuild it, or set `ClearCache` for one check. `ClearCache`, `IgnoreTestCode` and
+`IgnoreGeneratedCode` choose the graph a check runs against, for every rule an entry point
+(`Project.*`) builds; a graph report takes them from `WithCheckOptions(options)`. The two toggles
+filter the one cached graph rather than rebuilding it.
 
 Failures that are not rule outcomes throw: `TechnicalError` for a project that cannot be located or a
 file that cannot be read or written, `UserError` for a malformed pattern or diagram. Guide:
@@ -500,15 +506,47 @@ dependency rules.
 
 ArchUnit.NET is a fluent, chainable rule DSL over a graph of your project's files and their
 dependencies, in the spirit of ArchUnit. The library analyses a project's C# source tree into a
-file-to-file dependency graph from its `using` directives (resolved with Roslyn's semantic model),
-and lets a test project assert rules over that graph — that files sit where they should, that layers
-only depend on the layers they may, that slices stay free of forbidden cross-feature edges, that
-metrics stay under a threshold.
+file-to-file dependency graph and lets a test project assert rules over that graph — that files sit
+where they should, that layers only depend on the layers they may, that slices stay free of
+forbidden cross-feature edges, that metrics stay under a threshold. It compiles each project the way
+the SDK would (its global and implicit usings, preprocessor symbols, and framework, package and
+project references) and binds every type and member the code uses with Roslyn, so an edge runs from
+the file that uses a type to the file that declares it. [What the graph sees](#what-the-graph-sees)
+has the details.
 
 Every file gets a self-edge, so a file with no dependencies still appears in the graph, and parallel
 edges are merged. Globs compile to a regular expression in exactly one place. Violations carry data,
 not prose; the message text is built in `ArchUnitSharp.Testing`. [AGENTS.md](AGENTS.md) lists these
 invariants.
+
+### What the graph sees
+
+A file depends on a type when its code uses the type: names it anywhere (a declaration, `new`, a
+cast, `typeof`, `nameof`, an attribute, a pattern, a generic argument or constraint, a fully
+qualified name), calls or reads one of its members (constructors, methods, extension methods,
+properties, fields, events, indexers, operators, enum constants), or holds a value of it whose type
+the compiler infers (`var`, a lambda parameter, an inferred generic argument). The edge goes to the
+file that declares the type or member (for a partial type, the part that declares the member), or,
+for a framework or package type, to its namespace. An unused `using` creates no edge, a `global
+using` or an SDK implicit using is charged to the files that use it, and a project only sees the
+projects it references.
+
+- **Restore before you test.** Package types come from the project's last restore
+  (`obj/project.assets.json`); `dotnet test` restores first. When something cannot be resolved (an
+  unrestored project, a missing reference assembly, a file that cannot be bound completely), the
+  graph keeps every edge it can and reports a diagnostic: set `CheckOptions.Logging` to
+  `LoggingLevel.Warn` or lower to see them in the log.
+- **MSBuild is evaluated, not run.** The library reads project files, `Directory.Build.props` /
+  `.targets` and their imports itself (properties, conditions, `Choose`, `Using`, `Compile`,
+  `ProjectReference`, `PackageReference` and `FrameworkReference` items). Targets that add sources
+  or usings while building are not run. A multi-targeting project is bound for its newest target
+  framework.
+- **Razor and Blazor files are invisible**, and types that a source generator emits are not seen:
+  a reference to them creates no edge rather than a guessed one.
+- **Files under no project** are bound together against the running .NET's framework.
+- **Ignore comments.** `// archunit: ignore` at the end of a line, or alone on the line above it,
+  leaves that line's references out of the graph; `// archunit: ignore MyApp.Legacy` leaves out only
+  the references into that namespace or below it.
 
 ### ArchUnit.NET uses ArchUnit.NET
 
@@ -531,13 +569,6 @@ What is not implemented yet:
   class's source file instead: `Project.Metrics().ForClassesMatching("*.OrderService")`.
 - **`except` is limited.** It narrows the files and metrics selectors and the depend-on objects;
   layer definitions, slice definitions and graph report options do not take it.
-- **The graph is an import graph.** Dependencies are the project's `using` directives resolved
-  through Roslyn, not every type reference inside a method body.
-- **Extraction options are not applied yet.** The fluent entry points extract the graph with the
-  default options, so `CheckOptions.ClearCache`, `IgnoreTestCode` and `IgnoreGeneratedCode` have no
-  effect through `Check(options)` or `.AssertPasses(options)`
-  ([issue #49](https://github.com/dragonsec-ai/ArchUnitNET/issues/49)). Call `GraphCache.Clear()` to
-  rebuild a cached graph.
 
 See also the [limitations guide](docs/guide/limitations.md). Features of the previous
 implementation that are deferred, such as slice-level cycles, architecture presets, JSON

@@ -71,11 +71,12 @@ internal static class MetricsAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Metrics scope = rule.Scope;
+        Graph graph = ResolveGraph(scope, options, logger);
         string description = DescribeRule(rule);
         logger.StartCheck(description);
 
-        Metrics scope = rule.Scope;
-        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(scope.Graph, scope.FileFilters);
+        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(graph, scope.FileFilters);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -138,11 +139,12 @@ internal static class MetricsAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Metrics scope = rule.Scope;
+        Graph graph = ResolveGraph(scope, options, logger);
         string description = DescribeCustomRule(rule);
         logger.StartCheck(description);
 
-        Metrics scope = rule.Scope;
-        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(scope.Graph, scope.FileFilters);
+        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(graph, scope.FileFilters);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -189,11 +191,12 @@ internal static class MetricsAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Metrics scope = rule.Scope;
+        Graph graph = ResolveGraph(scope, options, logger);
         string description = DescribeLcomRule(rule);
         logger.StartCheck(description);
 
-        Metrics scope = rule.Scope;
-        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(scope.Graph, scope.FileFilters);
+        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(graph, scope.FileFilters);
         logger.Progress($"selected {selected.Count} file(s)");
 
         if (selected.Count == 0)
@@ -241,10 +244,11 @@ internal static class MetricsAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = ResolveGraph(rule.Scope, options, logger);
         string description = DescribeDistanceRule(rule);
         logger.StartCheck(description);
 
-        IReadOnlyList<DistanceInfo> subjects = DistanceSubjects(rule.Scope);
+        IReadOnlyList<DistanceInfo> subjects = DistanceSubjects(rule.Scope, graph);
         if (subjects.Count == 0)
         {
             IReadOnlyList<Violation> empty = EmptyTestGuard.Guard(description, options);
@@ -278,10 +282,11 @@ internal static class MetricsAssertion
         ArgumentNullException.ThrowIfNull(rule);
         logger ??= CheckLogger.Create(null);
 
+        Graph graph = ResolveGraph(rule.Scope, options, logger);
         string description = DescribeZoneRule(rule);
         logger.StartCheck(description);
 
-        IReadOnlyList<DistanceInfo> subjects = DistanceSubjects(rule.Scope);
+        IReadOnlyList<DistanceInfo> subjects = DistanceSubjects(rule.Scope, graph);
         if (subjects.Count == 0)
         {
             IReadOnlyList<Violation> empty = EmptyTestGuard.Guard(description, options);
@@ -590,9 +595,9 @@ internal static class MetricsAssertion
     /// narrowed to the files that contain a matching class, each enriched with its couplings in the
     /// whole project's graph.
     /// </summary>
-    private static IReadOnlyList<DistanceInfo> DistanceSubjects(Metrics scope)
+    private static IReadOnlyList<DistanceInfo> DistanceSubjects(Metrics scope, Graph graph)
     {
-        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(scope.Graph, scope.FileFilters);
+        IReadOnlyList<string> selected = MetricsProjection.SelectFiles(graph, scope.FileFilters);
         if (selected.Count == 0)
         {
             return Array.Empty<DistanceInfo>();
@@ -608,7 +613,18 @@ internal static class MetricsAssertion
             return Array.Empty<DistanceInfo>();
         }
 
-        return DistanceProjection.Build(subjects, scope.Graph);
+        return DistanceProjection.Build(subjects, graph);
+    }
+
+    /// <summary>
+    /// The graph one check of <paramref name="scope"/> reasons over, resolved once for the check's
+    /// options, with every diagnostic of the graph logged.
+    /// </summary>
+    private static Graph ResolveGraph(Metrics scope, CheckOptions? options, CheckLogger logger)
+    {
+        Graph graph = scope.GraphFor(options);
+        logger.Diagnostics(graph);
+        return graph;
     }
 
     /// <summary>

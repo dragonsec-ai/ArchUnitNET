@@ -59,8 +59,9 @@ RuleAssert.Passes(rule);
 var violations = rule.Check();
 ```
 
-`InFolder("src/App/**")` includes the base folder and its descendants. Dependencies
-still follow local `using` imports, not every semantic type reference (issue #47).
+`InFolder("src/App/**")` includes the base folder and its descendants. A dependency is
+a type or member the code uses, bound by the compiler; an unused `using` is not one (see
+[What the graph sees](limitations.md#what-the-graph-sees)).
 Repeated checks cache extraction within a process. If a tool edits the source between
 checks, use the documented `CheckOptions.ClearCache` option or `GraphCache.Clear()`.
 
@@ -71,8 +72,8 @@ becomes explicit declarations and a named constraint:
 
 ```csharp
 Project.Layers(location)
-    .Layer("App").DefinedByFolder("src/App")
-    .Layer("Models").DefinedByFolder("src/Models")
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
     .WhereLayer("App").MayOnlyDependOnLayers("Models")
     .AssertPasses();
 ```
