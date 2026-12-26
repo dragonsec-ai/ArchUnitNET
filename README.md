@@ -39,8 +39,8 @@ Add it to a .NET 10 test project. That one package is the whole library, asserti
 
 Add a test class to your test project. This example uses xUnit; the assertions work the same way
 under NUnit and MSTest. The entry point locates your project by walking up from the current working
-directory to the nearest `.sln` (or, if there is none, the nearest `.csproj`), so a test in a
-repository with a solution at its root sees the whole repository:
+directory to the nearest `.sln` or `.slnx` (or, if there is none, the nearest `.csproj`), so a
+test in a repository with a solution at its root sees the whole repository:
 
 ```csharp
 using ArchUnitSharp;

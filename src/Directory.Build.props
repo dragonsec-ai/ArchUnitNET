@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version Condition="'$(Version)' == ''">3.0.0</Version>
+    <Version Condition="'$(Version)' == ''">3.0.1</Version>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <!-- Only the ArchUnit package is packed; see docs/guide/release.md. -->
     <IsPackable>false</IsPackable>
