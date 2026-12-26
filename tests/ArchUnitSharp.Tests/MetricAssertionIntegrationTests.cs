@@ -41,9 +41,9 @@ public class MetricAssertionIntegrationTests
         Violation violation = Assert.Single(failing.Check());
         Assert.IsType(violationType, violation);
         RuleAssert.Fails(failing);
-        failing.AssertFails();
+        XunitAssert.Fails(failing);
         var generic = Assert.Throws<AssertionFailedException>(() => RuleAssert.Passes(failing));
-        var native = Assert.Throws<TrueException>(() => failing.AssertPasses());
+        var native = Assert.Throws<TrueException>(() => XunitAssert.Passes(failing));
 
         Assert.Contains("Sample.cs", generic.Message);
         Assert.Contains(diagnostic, generic.Message);
@@ -56,9 +56,9 @@ public class MetricAssertionIntegrationTests
         ICheckable passing = Rule(metrics, family, passing: true);
         Assert.Empty(passing.Check());
         RuleAssert.Passes(passing);
-        passing.AssertPasses();
+        XunitAssert.Passes(passing);
         Assert.Throws<AssertionFailedException>(() => RuleAssert.Fails(passing));
-        Assert.Throws<FalseException>(() => passing.AssertFails());
+        Assert.Throws<FalseException>(() => XunitAssert.Fails(passing));
     }
 
     private static ICheckable Rule(ArchUnitSharp.Metrics.Metrics metrics, string family, bool passing) => family switch

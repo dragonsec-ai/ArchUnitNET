@@ -6,9 +6,9 @@ on:
       version:
         description: Coordinated SemVer package version
         required: true
-        default: 3.0.0-beta.1
+        default: 3.0.0
       publish:
-        description: Publish the validated artifacts (requires resolved license and NuGet environment)
+        description: Publish the validated artifacts to nuget.org (requires the nuget environment's API key)
         type: boolean
         default: false
 

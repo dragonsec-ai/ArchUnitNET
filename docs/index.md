@@ -42,11 +42,11 @@ rule terminal assert natively in your suite.
 | Slices | Architecture by feature: slicing patterns, forbidden dependencies, PlantUML adherence. | [Slices](guide/slices.md) |
 | Graph | Dependency-graph reports in six output formats, narrowed and collapsed to what you want to see. | [Graph](guide/graph.md) |
 | Metrics | Count, cohesion (LCOM), distance and custom metrics, each with threshold rules and HTML reports. | [Metrics](guide/metrics.md) |
-| Testing | The framework-agnostic assert helper and the native xUnit adapter. | [Testing and configuration](guide/testing.md) |
+| Testing | `.AssertPasses()` / `.AssertFails()` and the static `RuleAssert` helper, for every test framework. | [Testing and configuration](guide/testing.md) |
 
 ## Status
 
 This implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
 loop and is published on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit) from version
-3.0.0-beta.1, replacing the previous implementation. See [Getting started](guide/getting-started.md)
+3.0.0, replacing the previous implementation. See [Getting started](guide/getting-started.md)
 for the install steps and [Limitations](guide/limitations.md) for what is not implemented yet.
