@@ -683,3 +683,7 @@ WHY: A file its project removes with `<Compile Remove>` stays a graph node (its 
 WHY: The fluent values the entry points return resolve their graph per check through an internal `Func<CheckOptions?, Graph>` (internal static `FromGraphSource` factories, because an internal constructor overload made `new X(null!)` ambiguous for callers), so `IgnoreTestCode`, `IgnoreGeneratedCode` and `ClearCache` reach every module (dragonsec-ai/ArchUnitNET#49); the toggles filter the one cached full graph instead of re-extracting it, and the public constructors over a fixed `Graph` are unchanged.
 WHY: `GraphCache.Builds` is an internal build counter that exists only so a test can prove concurrent first calls build one graph; it is not public API.
 WHY: Binding is a compiler pass, so extraction costs more than the text reader did (jellyfin, 366k lines, 18 cores: 7 to 9 s wall and 50 to 60 s CPU, a live managed heap between 256 and 384 MB and about 1 GB resident, against 3 to 7 s wall, 3 to 4 s CPU and 330 MB); file binding stays at Environment.ProcessorCount because capping it trades wall time for CPU (2 threads: 13 s wall, 26 s CPU) and CI runners have few cores anyway.
+
+## Package README — 3.1.0
+
+WHY: The package packs `eng/nuget/README.md` as its README instead of the repository README, because nuget.org escapes raw HTML: the repository README's centred logo block showed on the package page as literal `<div>` and `<img>` text. It is plain Markdown with absolute links, and `eng/verify-packages.py` rejects HTML tags in the packed README.

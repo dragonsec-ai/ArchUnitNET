@@ -1,6 +1,6 @@
 # Building and releasing packages
 
-One NuGet package, `ArchUnit`, ships the library (currently `3.0.1`, targeting .NET 10). It
+One NuGet package, `ArchUnit`, ships the library (currently `3.1.0`, targeting .NET 10). It
 contains every module assembly (`ArchUnitSharp`, `.Common`, `.Extraction`, `.Files`, `.Graph`,
 `.Layers`, `.Metrics`, `.Projection`, `.Slices` and `.Testing`) with its XML documentation. The
 modules are bundled rather than published as separate packages, so users install one package and
@@ -11,23 +11,27 @@ adapter project (`ArchUnitSharp.Testing.Xunit`) stays unpacked: the package's `A
 `AssertFails()` already work under every test framework. The original implementation is
 attributed to Robey Beswick in the package metadata.
 
+The package README is `eng/nuget/README.md`, not the repository README: nuget.org shows raw
+HTML as text, and the repository README opens with an HTML logo block. Keep it plain Markdown with
+absolute links; the verifier rejects HTML tags in it.
+
 ## Local verification
 
 With .NET 10 and Python 3.9 or newer:
 
 ```sh
-dotnet restore ArchUnitSharp.sln -p:Version=3.0.1
-dotnet build ArchUnitSharp.sln -c Release --no-restore -p:Version=3.0.1
+dotnet restore ArchUnitSharp.sln -p:Version=3.1.0
+dotnet build ArchUnitSharp.sln -c Release --no-restore -p:Version=3.1.0
 dotnet format ArchUnitSharp.sln --verify-no-changes --no-restore
-dotnet test ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.1
-dotnet pack ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.0.1 -o artifacts/packages
-python eng/verify-packages.py --version 3.0.1 --require-license
+dotnet test ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.1.0
+dotnet pack ArchUnitSharp.sln -c Release --no-build --no-restore -p:Version=3.1.0 -o artifacts/packages
+python eng/verify-packages.py --version 3.1.0 --require-license
 ```
 
 Use an empty output directory when changing versions: the verifier rejects unexpected
 or missing packages. It checks that every source project except the deliberately unpacked
 adapter ships in the package, and inspects the ID, version, dependencies, the exact net10.0 DLL
-and XML documentation set, repository metadata, README, license and attribution. It then copies
+and XML documentation set, repository metadata, README (present, and free of raw HTML), license and attribution. It then copies
 the consumer test project outside this checkout, uses a fresh NuGet package cache, maps the
 `ArchUnit` ID exclusively to the local feed, and restores external dependencies from nuget.org.
 No project references or source-built DLL paths are permitted in that consumer.

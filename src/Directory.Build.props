@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <Version Condition="'$(Version)' == ''">3.0.1</Version>
+    <Version Condition="'$(Version)' == ''">3.1.0</Version>
     <PackageId>$(MSBuildProjectName)</PackageId>
     <!-- Only the ArchUnit package is packed; see docs/guide/release.md. -->
     <IsPackable>false</IsPackable>
@@ -18,7 +18,8 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="/" />
+    <!-- nuget.org shows raw HTML as text, so the package ships its own plain-Markdown README. -->
+    <None Include="$(MSBuildThisFileDirectory)../eng/nuget/README.md" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)../assets/logo-rounded.png" Pack="true" PackagePath="icon.png" Visible="false" />
   </ItemGroup>
