@@ -37,6 +37,8 @@ internal static class UsingDirectiveReader
             _ => ImportKind.Using,
         };
 
-        return (kind, directive.Name!.ToString());
+        // A C# 12 alias of a tuple, array or keyword type (`using Point = (int X, int Y);`) has no
+        // Name; its NamespaceOrType is the aliased type.
+        return (kind, (directive.Name ?? (SyntaxNode)directive.NamespaceOrType).ToString());
     }
 }

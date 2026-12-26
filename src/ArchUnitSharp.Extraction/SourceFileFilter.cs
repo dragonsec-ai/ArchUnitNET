@@ -3,10 +3,10 @@ namespace ArchUnitSharp.Extraction;
 using ArchUnitSharp.Common.Extraction;
 
 /// <summary>
-/// Applies the C#-specific analysis toggles to an enumerated file list: which files are test code
-/// and which are generated source, per <see cref="CheckOptions.IgnoreTestCode"/> and
-/// <see cref="CheckOptions.IgnoreGeneratedCode"/>. The pure half of the analysis toggles:
-/// identifiers in, a decision out, no filesystem.
+/// Applies the C#-specific analysis toggles to an enumerated file list or a graph's file
+/// identifiers: which files are test code and which are generated source, per
+/// <see cref="CheckOptions.IgnoreTestCode"/> and <see cref="CheckOptions.IgnoreGeneratedCode"/>. The
+/// pure half of the analysis toggles: identifiers in, a decision out, no filesystem.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -51,8 +51,20 @@ internal static class SourceFileFilter
     }
 
     private static bool IsExcluded(SourceFile file, bool ignoreTestCode, bool ignoreGeneratedCode) =>
-        (ignoreTestCode && IsTestCode(file.Identifier))
-        || (ignoreGeneratedCode && IsGeneratedCode(file.Identifier));
+        IsExcluded(file.Identifier, ignoreTestCode, ignoreGeneratedCode);
+
+    /// <summary>
+    /// Whether the toggles exclude the file with the given project-relative identifier: it is test
+    /// code and <paramref name="ignoreTestCode"/> is set, or generated source and
+    /// <paramref name="ignoreGeneratedCode"/> is set.
+    /// </summary>
+    /// <param name="identifier">The file's project-relative identifier.</param>
+    /// <param name="ignoreTestCode">Whether files in <c>test</c> or <c>tests</c> folders are excluded.</param>
+    /// <param name="ignoreGeneratedCode">Whether generated source files are excluded.</param>
+    /// <returns><see langword="true"/> when the file is excluded.</returns>
+    public static bool IsExcluded(string identifier, bool ignoreTestCode, bool ignoreGeneratedCode) =>
+        (ignoreTestCode && IsTestCode(identifier))
+        || (ignoreGeneratedCode && IsGeneratedCode(identifier));
 
     private static bool IsTestCode(string identifier)
     {

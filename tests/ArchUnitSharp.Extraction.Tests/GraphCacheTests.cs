@@ -31,7 +31,7 @@ public class GraphCacheTests
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
         project.WriteFile("src/Models/Car.cs", "namespace App.Models { public class Car { } }");
-        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using App.Models; namespace App { public class Program { private Car _car; } }");
 
         Graph cached = GraphCache.Get(Location(project));
         Assert.Single(cached.Edges, edge => edge.Source != edge.Target);
@@ -54,9 +54,10 @@ public class GraphCacheTests
     {
         using var project = new TempProject();
         project.WriteFile("App.sln", "");
-        project.WriteFile("src/App/Program.cs", "using System; namespace App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "namespace App { public class Program { private System.Uri _uri; } }");
 
         Graph cached = GraphCache.Get(Location(project));
+        Assert.Contains(cached.Edges, edge => edge.Target == "System");
 
         GraphCache.Clear();
 
@@ -72,11 +73,11 @@ public class GraphCacheTests
     {
         using var firstProject = new TempProject();
         firstProject.WriteFile("App.sln", "");
-        firstProject.WriteFile("src/App/Program.cs", "using System; namespace App { public class Program { } }");
+        firstProject.WriteFile("src/App/Program.cs", "namespace App { public class Program { private System.Uri _uri; } }");
 
         using var secondProject = new TempProject();
         secondProject.WriteFile("App.sln", "");
-        secondProject.WriteFile("src/App/Program.cs", "using System.Text; namespace App { public class Program { } }");
+        secondProject.WriteFile("src/App/Program.cs", "namespace App { public class Program { private System.Text.StringBuilder _builder; } }");
 
         Graph first = GraphCache.Get(Location(firstProject));
         Graph second = GraphCache.Get(Location(secondProject));

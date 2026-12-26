@@ -11,18 +11,18 @@ public class ImportExtractorTests
     }
 
     [Fact]
-    public void Extract_reads_files_and_returns_their_import_edges()
+    public void Extract_reads_files_and_returns_their_dependency_edges()
     {
         using var project = new TempProject();
         project.WriteFile("src/Models/Car.cs", "namespace MyApp.Models { public class Car { } }");
-        project.WriteFile("src/App/Program.cs", "using MyApp.Models; namespace MyApp.App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using MyApp.Models; namespace MyApp.App { public class Program { private Car _car; } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 
         Edge edge = Assert.Single(edges, edge => edge.Target == "src/Models/Car.cs" && edge.Source != edge.Target);
         Assert.Equal("src/App/Program.cs", edge.Source);
         Assert.False(edge.External);
-        Assert.Equal(ImportKind.Using, edge.ImportKinds);
+        Assert.Equal(ImportKind.Reference, edge.ImportKinds);
     }
 
     [Fact]
@@ -40,10 +40,10 @@ public class ImportExtractorTests
     }
 
     [Fact]
-    public void Extract_keeps_unresolved_directives_as_external_edges()
+    public void Extract_keeps_a_used_framework_type_as_an_external_edge_to_its_namespace()
     {
         using var project = new TempProject();
-        project.WriteFile("src/App/Program.cs", "using System; namespace MyApp.App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using System; namespace MyApp.App { public class Program { private Uri _uri; } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 
@@ -53,34 +53,35 @@ public class ImportExtractorTests
     }
 
     [Fact]
-    public void Extract_skips_a_file_that_fails_to_parse_without_failing()
+    public void Extract_keeps_a_file_that_fails_to_parse_as_a_source_and_a_target()
     {
         using var project = new TempProject();
         project.WriteFile("src/Broken/Broken.cs", "namespace MyApp.Models { public class Car { ");
-        project.WriteFile("src/App/Program.cs", "using MyApp.Models; namespace MyApp.App { public class Program { } }");
+        project.WriteFile("src/App/Program.cs", "using MyApp.Models; namespace MyApp.App { public class Program { private Car _car; } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 
-        Edge edge = Assert.Single(edges, edge => edge.Target == "MyApp.Models");
-        Assert.True(edge.External);
+        Edge edge = Assert.Single(edges, edge => edge.Source == "src/App/Program.cs" && edge.Target != edge.Source);
+        Assert.Equal("src/Broken/Broken.cs", edge.Target);
+        Assert.False(edge.External);
         Assert.Contains(edges, edge => edge.Source == "src/Broken/Broken.cs" && edge.Target == "src/Broken/Broken.cs");
     }
 
     [Fact]
-    public void Extract_merges_parallel_edges_and_unions_their_import_kinds()
+    public void Extract_returns_one_edge_per_dependency_however_often_it_is_used()
     {
         using var project = new TempProject();
-        project.WriteFile("src/Models/Text.cs", "namespace MyApp.Models { public static class Text { } }");
+        project.WriteFile("src/Models/Text.cs", "namespace MyApp.Models { public static class Text { public static string Hello() => \"hi\"; } }");
         project.WriteFile(
             "src/App/Program.cs",
-            "using MyApp.Models; using static MyApp.Models.Text; namespace MyApp.App { public class Program { } }");
+            "using MyApp.Models; using static MyApp.Models.Text; namespace MyApp.App { public class Program { string A() => Hello(); string B() => Text.Hello(); } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 
         Edge edge = Assert.Single(edges, edge => edge.Target == "src/Models/Text.cs" && edge.Source != edge.Target);
         Assert.Equal("src/App/Program.cs", edge.Source);
         Assert.False(edge.External);
-        Assert.Equal(ImportKind.Using | ImportKind.UsingStatic, edge.ImportKinds);
+        Assert.Equal(ImportKind.Reference, edge.ImportKinds);
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public class ImportExtractorTests
         project.WriteFile("src/Models/Car.cs", "namespace MyApp.Models { public class Car { } }");
         project.WriteFile(
             "src/App/Program.cs",
-            "using MyApp.Models; // archunit: ignore\nnamespace MyApp.App { public class Program { } }");
+            "using MyApp.Models; // archunit: ignore\nnamespace MyApp.App { public class Program { private Car _car; } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 
@@ -119,7 +120,7 @@ public class ImportExtractorTests
         project.WriteFile("src/Models/Car.cs", "namespace MyApp.Models { public class Car { } }");
         project.WriteFile(
             "src/App/Program.cs",
-            "using MyApp.Models; // archunit: ignore Other.App\nnamespace MyApp.App { public class Program { } }");
+            "using MyApp.Models; // archunit: ignore Other.App\nnamespace MyApp.App { public class Program { private Car _car; } }");
 
         IReadOnlyList<Edge> edges = ImportExtractor.Extract(Enumerate(project));
 

@@ -64,6 +64,7 @@ public class DogfoodArchitectureTests
             .ShouldNot()
             .DependOnExternalModules()
             .Matching("*")
+            .Except("System")
             .Except("System.*")
             .Except("Microsoft.CodeAnalysis.*")
             .Check();
