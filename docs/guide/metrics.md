@@ -15,7 +15,7 @@ class's source file with `ForClassesMatching` instead.
 
 ```csharp
 Project.Metrics()
-    .InFolder("src")
+    .InFolder("src/**")
     .Count()
     .MethodCount()
     .ShouldBeBelow(20)
@@ -42,7 +42,7 @@ selections take an `int` threshold, LCOM and distance selections a `double`). Th
 
 ```csharp
 Project.Metrics()
-    .InFolder("src")
+    .InFolder("src/**")
     .Distance()
     .Instability()
     .ShouldBeBelow(0.8)

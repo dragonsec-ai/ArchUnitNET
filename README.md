@@ -12,12 +12,15 @@ Architecture testing for C# and .NET — a fluent, chainable rule DSL over a gra
 files and their dependencies, in the spirit of ArchUnit. A rule reads as a sentence an architect
 could write:
 
-    project files in folder 'src/Web' should not depend on files in folder 'src/Persistence'
+    project files in folder 'src/Web/**' should not depend on files in folder 'src/Persistence/**'
 
-The library analyses a project's C# source tree into a file-to-file dependency graph from its
-`using` directives (resolved with Roslyn's semantic model), and lets a test project assert rules over
-that graph — that files sit where they should, that layers only depend on the layers they may, that
-slices stay free of forbidden cross-feature edges, that metrics stay under a threshold.
+The library analyses a project's C# source tree into a file-to-file dependency graph and lets a test
+project assert rules over that graph — that files sit where they should, that layers only depend on
+the layers they may, that slices stay free of forbidden cross-feature edges, that metrics stay under
+a threshold. It compiles each project the way the SDK would (its global and implicit usings,
+preprocessor symbols, and framework, package and project references) and binds every type and
+member the code uses with Roslyn, so an edge runs from the file that uses a type to the file that
+declares it. [What the graph sees](#what-the-graph-sees) has the details.
 
 The implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
 loop. Development conventions are in [AGENTS.md](AGENTS.md). Known correctness limitations and
@@ -66,18 +69,19 @@ public class ArchitectureTests
     public void Web_must_not_depend_on_Persistence()
     {
         Project.ProjectFiles()
-            .InFolder("src/Web")
+            .InFolder("src/Web/**")
             .ShouldNot()
             .DependOn()
-            .InFolder("src/Persistence")
+            .InFolder("src/Persistence/**")
             .AssertPasses();
     }
 }
 ```
 
-The chain reads as one sentence: *project files in folder 'src/Web' should not depend on files in
-folder 'src/Persistence'*. When the rule fails, the assertion throws with a report naming each
-offending dependency, and `dotnet test` shows it as a failed test.
+The chain reads as one sentence: *project files in folder 'src/Web/\*\*' should not depend on files
+in folder 'src/Persistence/\*\*'*. `src/Web/**` is the folder and everything below it; `src/Web`
+alone selects only the files directly in that folder. When the rule fails, the assertion throws with
+a report naming each offending dependency, and `dotnet test` shows it as a failed test.
 
 To analyse a repository other than the current one, pass an explicit location:
 
@@ -134,15 +138,16 @@ Project.ProjectFiles()
 
 The scope is the subject of the rule. The object of `should depend on files` is the file selection
 the subject may or must not depend on; `should depend on external modules` matches the targets of
-external edges by module name as written (`System.Linq` for `using System.Linq;`), so a third-party
-policy is one chain.
+external edges by module name, the namespace of the framework or package type the code uses
+(`System.Net.Http` for `HttpClient`, however the file imports it), so a third-party policy is one
+chain.
 
 ### Layers — a named-layer policy
 
 ```csharp
 Project.Layers()
-    .Layer("App").DefinedByFolder("src/App")
-    .Layer("Models").DefinedByFolder("src/Models")
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
     .WhereLayer("App").MayOnlyDependOnLayers("Models")
     .AssertPasses();
 ```
@@ -185,7 +190,7 @@ dependencies, and collapse file labels.
 
 ```csharp
 Project.Metrics()
-    .InFolder("src")
+    .InFolder("src/**")
     .Count()
     .MethodCount()
     .ShouldBeBelow(20)
@@ -200,6 +205,35 @@ section (the `lcom96a` … `lcom*` family), the distance section (Robert C. Mart
 calculation)` for a rule over a value of your own. Each section also exports its measurements as an
 HTML report: `export as html(path)`.
 
+## What the graph sees
+
+A file depends on a type when its code uses the type: names it anywhere (a declaration, `new`, a
+cast, `typeof`, `nameof`, an attribute, a pattern, a generic argument or constraint, a fully
+qualified name), calls or reads one of its members (constructors, methods, extension methods,
+properties, fields, events, indexers, operators, enum constants), or holds a value of it whose type
+the compiler infers (`var`, a lambda parameter, an inferred generic argument). The edge goes to the
+file that declares the type or member (for a partial type, the part that declares the member), or,
+for a framework or package type, to its namespace. An unused `using` creates no edge, a `global
+using` or an SDK implicit using is charged to the files that use it, and a project only sees the
+projects it references.
+
+- **Restore before you test.** Package types come from the project's last restore
+  (`obj/project.assets.json`); `dotnet test` restores first. When something cannot be resolved (an
+  unrestored project, a missing reference assembly, a file that cannot be bound completely), the
+  graph keeps every edge it can and reports a diagnostic: set `CheckOptions.Logging` to
+  `LoggingLevel.Warn` or lower to see them in the log.
+- **MSBuild is evaluated, not run.** The library reads project files, `Directory.Build.props` /
+  `.targets` and their imports itself (properties, conditions, `Choose`, `Using`, `Compile`,
+  `ProjectReference`, `PackageReference` and `FrameworkReference` items). Targets that add sources
+  or usings while building are not run. A multi-targeting project is bound for its newest target
+  framework.
+- **Razor and Blazor files are invisible**, and types that a source generator emits are not seen:
+  a reference to them creates no edge rather than a guessed one.
+- **Files under no project** are bound together against the running .NET's framework.
+- **Ignore comments.** `// archunit: ignore` at the end of a line, or alone on the line above it,
+  leaves that line's references out of the graph; `// archunit: ignore MyApp.Legacy` leaves out only
+  the references into that namespace or below it.
+
 ## What is not implemented yet
 
 - **Some predicates are positive-mood only.** `should have no cycles` (files) and `should adhere to
@@ -212,8 +246,6 @@ HTML report: `export as html(path)`.
   class's source file instead: `Project.Metrics().ForClassesMatching("*.OrderService")`.
 - **`except` is limited.** It narrows the files and metrics selectors and the depend-on objects;
   layer definitions, slice definitions and graph report options do not take it.
-- **The graph is an import graph.** Dependencies are the project's `using` directives resolved
-  through Roslyn, not every type reference inside a method body.
 
 ## License
 

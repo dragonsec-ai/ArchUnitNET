@@ -14,10 +14,13 @@ policy as a whole in one call.
 
 ```csharp
 Project.Layers()
-    .Layer("App").DefinedByFolder("src/App")
-    .Layer("Models").DefinedByFolder("src/Models")
-    .Layer("Persistence").DefinedByFolder("src/Persistence");
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
+    .Layer("Persistence").DefinedByFolder("src/Persistence/**");
 ```
+
+`src/App/**` is the folder and everything below it; `DefinedByFolder("src/App")` alone takes only
+the files directly in `src/App`.
 
 ## Asserting rules
 
@@ -31,9 +34,9 @@ Project.Layers()
 
 ```csharp
 Project.Layers()
-    .Layer("App").DefinedByFolder("src/App")
-    .Layer("Models").DefinedByFolder("src/Models")
-    .Layer("Persistence").DefinedByFolder("src/Persistence")
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
+    .Layer("Persistence").DefinedByFolder("src/Persistence/**")
     .WhereLayer("App").MayOnlyDependOnLayers("Models")
     .WhereLayer("Models").MayOnlyDependOnLayers("Persistence")
     .WhereLayer("Persistence").MayOnlyDependOnLayers()

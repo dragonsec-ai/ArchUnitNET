@@ -13,13 +13,15 @@ files and their dependencies, in the spirit of ArchUnit. A rule reads as a sente
 could write:
 
 ```
-project files in folder 'src/Web' should not depend on files in folder 'src/Persistence'
+project files in folder 'src/Web/**' should not depend on files in folder 'src/Persistence/**'
 ```
 
-The library analyses a project's C# source tree into a file-to-file dependency graph from its
-`using` directives (resolved with Roslyn's semantic model), and lets a test project assert rules over
-that graph — that files sit where they should, that layers only depend on the layers they may, that
-slices stay free of forbidden cross-feature edges, that metrics stay under a threshold.
+The library analyses a project's C# source tree into a file-to-file dependency graph and lets a test
+project assert rules over that graph — that files sit where they should, that layers only depend on
+the layers they may, that slices stay free of forbidden cross-feature edges, that metrics stay under
+a threshold. It compiles each project the way the SDK would and binds every type and member the code
+uses with Roslyn, so an edge runs from the file that uses a type to the file that declares it; see
+[What the graph sees](guide/limitations.md#what-the-graph-sees).
 
 ## How this site is organised
 

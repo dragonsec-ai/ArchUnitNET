@@ -41,18 +41,23 @@ public class ArchitectureTests
     public void Web_must_not_depend_on_Persistence()
     {
         Project.ProjectFiles()
-            .InFolder("src/Web")
+            .InFolder("src/Web/**")
             .ShouldNot()
             .DependOn()
-            .InFolder("src/Persistence")
+            .InFolder("src/Persistence/**")
             .AssertPasses();
     }
 }
 ```
 
-The chain reads as one sentence: *project files in folder 'src/Web' should not depend on files in
-folder 'src/Persistence'*. When the rule fails, the assertion throws with a report naming each
-offending dependency, and `dotnet test` shows it as a failed test.
+The chain reads as one sentence: *project files in folder 'src/Web/\*\*' should not depend on files
+in folder 'src/Persistence/\*\*'*. `src/Web/**` is the folder and everything below it; `src/Web`
+alone selects only the files directly in that folder. When the rule fails, the assertion throws with
+a report naming each offending dependency, and `dotnet test` shows it as a failed test.
+
+A dependency is a type or member the code actually uses, bound by the compiler: a fully qualified
+name, a type of the same namespace, a `global using` or an SDK implicit using all count, and an
+unused `using` does not. See [What the graph sees](limitations.md#what-the-graph-sees).
 
 To analyse a repository other than the current one, pass an explicit location:
 

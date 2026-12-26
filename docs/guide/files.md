@@ -15,7 +15,7 @@ project-relative identifier — `src/Models/Car.cs` in each example:
 | Selector | Matches | Example |
 |---|---|---|
 | `WithName(glob)` | the file's name, no directory part | `Car.cs` |
-| `InFolder(glob)` | the file's identifier with its name removed | `src/Models` |
+| `InFolder(glob)` | the file's identifier with its name removed | `src/Models` (`src/Models/**` also matches it, and every folder below) |
 | `InPath(glob)` | the whole path, folders and name | `src/Models/Car.cs` |
 | `InFile(glob)` | the file name with its extension stripped and every separator turned into a dot — the name the file would carry as a class | `src.Models.Car` |
 
@@ -48,7 +48,7 @@ Every selected file must match the predicate's glob against the corresponding pa
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/Models")
+    .InFolder("src/Models/**")
     .Should()
     .HaveName("*.cs")
     .AssertPasses();
@@ -61,12 +61,16 @@ to the returned object. The object is a file selection with the same four select
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/Web")
+    .InFolder("src/Web/**")
     .ShouldNot()
     .DependOn()
-    .InFolder("src/Persistence")
+    .InFolder("src/Persistence/**")
     .AssertPasses();
 ```
+
+A file depends on another when it uses a type or member that file declares, however the name
+reaches it (a `using`, a fully qualified name, the same namespace, a `global using`, an SDK implicit
+using); see [What the graph sees](limitations.md#what-the-graph-sees).
 
 The positive mood reports one violation per selected file that depends on none of the object's
 files; the negated mood reports one violation per offending dependency edge. The empty-test guard
@@ -74,16 +78,17 @@ fires when the selection *or* the object matched nothing.
 
 ### should (not) depend on external modules
 
-The same shape over the targets of external edges — names no file in the project declares, kept as
-written (`System.Linq` for `using System.Linq;`). The object's `Matching(glob)` selector matches the
-module name; repeats combine with OR, so the rule reads "must not depend on any of":
+The same shape over the targets of external edges: the namespaces of the framework and package
+types the code uses (`System.Net.Http` for `HttpClient`, `Newtonsoft.Json.Linq` for `JObject`). The
+object's `Matching(glob)` selector matches the namespace; repeats combine with OR, so the rule reads
+"must not depend on any of". To match a namespace and the ones below it, end the glob with `*`:
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/domain")
+    .InFolder("src/domain/**")
     .ShouldNot()
     .DependOnExternalModules()
-    .Matching("Newtonsoft.Json")
+    .Matching("Newtonsoft.Json*")
     .AssertPasses();
 ```
 
@@ -95,7 +100,7 @@ text and non-blank line count — and must return `true` for the file to pass:
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src/services")
+    .InFolder("src/services/**")
     .Should()
     .AdhereTo(file => file.NonBlankLineCount < 300, "services must stay below 300 non-blank lines")
     .AssertPasses();
@@ -109,10 +114,22 @@ in the positive mood.
 
 ```csharp
 Project.ProjectFiles()
-    .InFolder("src")
+    .InFolder("src/**")
     .Should()
     .HaveNoCycles()
     .AssertPasses();
+```
+
+## Leaving a dependency out
+
+An `// archunit: ignore` comment at the end of a line, or alone on the line above it, leaves the
+references of that line out of the graph. Names after `ignore` scope it to those namespaces (and the
+ones below them); on a `using` directive it leaves out the references the directive brings in:
+
+```csharp
+private readonly LegacyClient _client = new(); // archunit: ignore
+// archunit: ignore MyApp.Legacy
+private readonly LegacyClient _other = new();
 ```
 
 Next: [Layers](layers.md).
