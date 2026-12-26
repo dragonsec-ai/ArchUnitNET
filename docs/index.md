@@ -5,7 +5,7 @@ title: ArchUnit.NET
 # ArchUnit.NET
 
 The implementation developed by Robey Beswick as ArchUnitSharp is now maintained in
-[LukasNiessen/ArchUnitNET](https://github.com/LukasNiessen/ArchUnitNET). Project names and public
+[dragonsec-ai/ArchUnitNET](https://github.com/dragonsec-ai/ArchUnitNET). Project names and public
 C# namespaces currently remain `ArchUnitSharp`.
 
 Architecture testing for C# and .NET — a fluent, chainable rule DSL over a graph of your project's
