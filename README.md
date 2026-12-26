@@ -1,61 +1,46 @@
-# ArchUnit.NET
+# ArchUnit.NET - Architecture Testing
+
+<div align="center" name="top">
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Build & tests](https://img.shields.io/github/actions/workflow/status/dragonsec-ai/ArchUnitNET/ci.yml?branch=main&label=build%20%26%20tests)](https://github.com/dragonsec-ai/ArchUnitNET/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/ArchUnit)](https://www.nuget.org/packages/ArchUnit)
+
+</div>
+
+Enforce architecture rules in C# and .NET projects. Check dependency directions between folders,
+layers and feature slices, detect circular dependencies, enforce naming and location rules, and keep
+code metrics under a threshold. Rules are fluent C# chains that read like a sentence an architect
+could write, and they run as ordinary tests under xUnit, NUnit or MSTest. One NuGet package, no
+configuration.
 
 The canonical repository is [dragonsec-ai/ArchUnitNET](https://github.com/dragonsec-ai/ArchUnitNET).
 This implementation was developed by [Robey Beswick](https://github.com/RobeyBeswick) as
 ArchUnitSharp and promoted here on 5 October 2026. Its project names and C# namespaces remain
-`ArchUnitSharp`. The proposed package transition is documented in the
+`ArchUnitSharp`. The package transition happened with `ArchUnit` 3.0.0: if you used the earlier
+`ArchUnit` 2.4.0-alpha.2 package (namespace `ArchUnitNet`), follow the
 [migration guide](docs/guide/migration.md). The previous implementation,
 including its branches and release tags, is preserved in
 [Deprecated-ArchUnitNET](https://github.com/LukasNiessen/Deprecated-ArchUnitNET).
 
-Architecture testing for C# and .NET — a fluent, chainable rule DSL over a graph of your project's
-files and their dependencies, in the spirit of ArchUnit. A rule reads as a sentence an architect
-could write:
+_Inspired by the amazing ArchUnit library but we are not affiliated with ArchUnit._
 
-    project files in folder 'src/Web/**' should not depend on files in folder 'src/Persistence/**'
+[Setup](#-setup) • [Features](#-features) • [Pattern Matching](#-pattern-matching-system) • [Fluent Grammar](#-the-fluent-grammar) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](docs/index.md)
 
-The library analyses a project's C# source tree into a file-to-file dependency graph and lets a test
-project assert rules over that graph — that files sit where they should, that layers only depend on
-the layers they may, that slices stay free of forbidden cross-feature edges, that metrics stay under
-a threshold. It compiles each project the way the SDK would (its global and implicit usings,
-preprocessor symbols, and framework, package and project references) and binds every type and
-member the code uses with Roslyn, so an edge runs from the file that uses a type to the file that
-declares it. [What the graph sees](#what-the-graph-sees) has the details.
+## ⚡ 5 min Quickstart
 
-The implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
-loop. Development conventions are in [AGENTS.md](AGENTS.md). Known correctness limitations and
-the migration work are tracked in [this repository's issues](https://github.com/LukasNiessen/ArchUnitNET/issues).
+### Installation
 
-The full documentation — this guide plus a searchable, source-generated API reference for every
-public module, class and method — lives in [docs](docs/index.md). Publishing the canonical
-documentation site is tracked in [issue #42](https://github.com/LukasNiessen/ArchUnitNET/issues/42).
+```bash
+dotnet add package ArchUnit
+```
 
-## Requirements
+Add it to a .NET 10 test project. That one package is the whole library, assertions included.
 
-- The .NET 10 SDK (every project targets `net10.0`).
+### Add tests
 
-## Install
-
-The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to a
-.NET 10 test project:
-
-    dotnet add package ArchUnit
-
-That one package is the whole library: the entry point `Project.ProjectFiles()` and the other
-`Project.*` nouns, plus the assertions. End a rule with `.AssertPasses()` or `.AssertFails()`
-(namespace `ArchUnitSharp.Testing`). They work under xUnit, NUnit and MSTest and need no
-configuration; `RuleAssert.Passes(rule)` / `RuleAssert.Fails(rule)` are the same assertions as
-static calls. The namespaces are `ArchUnitSharp`.
-
-Version 3 replaces the earlier `ArchUnit` 2.4.0-alpha.2 package with a new implementation. It is a
-breaking .NET 10 and API transition, not an in-place upgrade: see the
-[migration guide](docs/guide/migration.md).
-
-## A first rule in ten lines
-
-A rule is checked from a test. The entry point locates your project by walking up from the current
-working directory to the nearest `.sln` or `.csproj`, so a test under the repository root sees the
-whole repository:
+Add a test class to your test project. This example uses xUnit; the assertions work the same way
+under NUnit and MSTest. The entry point locates your project by walking up from the current working
+directory to the nearest `.sln` (or, if there is none, the nearest `.csproj`), so a test in a
+repository with a solution at its root sees the whole repository:
 
 ```csharp
 using ArchUnitSharp;
@@ -79,9 +64,109 @@ public class ArchitectureTests
 ```
 
 The chain reads as one sentence: *project files in folder 'src/Web/\*\*' should not depend on files
-in folder 'src/Persistence/\*\*'*. `src/Web/**` is the folder and everything below it; `src/Web`
-alone selects only the files directly in that folder. When the rule fails, the assertion throws with
-a report naming each offending dependency, and `dotnet test` shows it as a failed test.
+in folder 'src/Persistence/\*\*'*. When the rule fails, the assertion throws with a report naming each
+offending dependency, and `dotnet test` shows it as a failed test.
+
+Globs are anchored: `InFolder("src/Web")` selects the files directly in `src/Web`, and
+`InFolder("src/Web/**")` selects its subfolders too (see [Pattern Matching](#-pattern-matching-system)).
+
+Next, keep the source free of cycles and the files short:
+
+```csharp
+[Fact]
+public void Source_has_no_cycles()
+{
+    Project.ProjectFiles()
+        .InPath("src/**")
+        .Should()
+        .HaveNoCycles()
+        .AssertPasses();
+}
+
+[Fact]
+public void Files_have_at_most_300_lines_of_code()
+{
+    Project.Metrics()
+        .InFolder("src/**")
+        .Count()
+        .LinesOfCode()
+        .ShouldBeBelowOrEqual(300)
+        .AssertPasses();
+}
+```
+
+`LinesOfCode` counts non-blank source lines.
+
+### CI Integration
+
+The rules run with the rest of your test suite, locally and in your CI pipeline:
+
+```bash
+dotnet test
+```
+
+A change that breaks a rule fails the test run like any other failing test, so that's basically it.
+
+### Architecture Tests and Coding Agents
+
+A coding agent sees a failing rule like any failing test: the assertion message names every
+offending file and dependency (see [Informative Error Messages](#-informative-error-messages)). To
+make an agent aware of your rules _before_ it writes code, add a note to your `AGENTS.md` (or
+`CLAUDE.md`, ...), for example:
+
+```markdown
+## Architecture rules
+
+- Architecture tests (ArchUnit.NET) in `tests/ArchitectureTests/ArchitectureTests.cs` record deliberate design decisions, such as which folders may depend on which. They run with the normal test suite (`dotnet test`).
+- If one fails, change the code to satisfy it. Change, skip or loosen a rule only if your task includes that.
+```
+
+Adapt the path and the command to your project.
+
+## 🚐 Setup
+
+### Requirements
+
+- The .NET 10 SDK (every project targets `net10.0`).
+
+Your test project must target .NET 10; a .NET 8 or 9 test project cannot reference the package. The
+code you analyse is read as a C# source tree and does not need to target .NET 10 itself.
+
+### Installation
+
+The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to a
+.NET 10 test project:
+
+```bash
+dotnet add package ArchUnit
+```
+
+That one package is the whole library: the entry point `Project.ProjectFiles()` and the other
+`Project.*` nouns, plus the assertions. End a rule with `.AssertPasses()` or `.AssertFails()`
+(namespace `ArchUnitSharp.Testing`). They work under xUnit, NUnit and MSTest and need no
+configuration; `RuleAssert.Passes(rule)` / `RuleAssert.Fails(rule)` are the same assertions as
+static calls. The namespaces are `ArchUnitSharp`.
+
+Version 3 replaces the earlier `ArchUnit` 2.4.0-alpha.2 package with a new implementation. It is a
+breaking .NET 10 and API transition, not an in-place upgrade: see the
+[migration guide](docs/guide/migration.md).
+
+### xUnit, NUnit, MSTest and other frameworks
+
+A passing rule returns normally; a failing one throws `AssertionFailedException`, which every test
+framework reports as a failed test. That is the whole integration, so there is no adapter to install
+or configure for any framework. The static form works the same way everywhere:
+
+```csharp
+RuleAssert.Passes(
+    Project.ProjectFiles().InFolder("src/Web/**").ShouldNot().DependOn().InFolder("src/Persistence/**"));
+```
+
+`.AssertFails()` / `RuleAssert.Fails(rule)` assert the opposite, which helps when you test a rule
+itself. To inspect the outcome yourself, call `Check()`: it returns `IReadOnlyList<Violation>`, and an
+empty list means the rule passed.
+
+### Choosing the project root
 
 To analyse a repository other than the current one, pass an explicit location:
 
@@ -90,7 +175,200 @@ var location = ProjectLocator.Locate("/path/to/repo");
 Project.ProjectFiles(location).Should().Exist().AssertPasses();
 ```
 
-## The fluent grammar
+`ProjectLocator` is in `ArchUnitSharp.Extraction`. `Project.Layers`, `Project.Slices`,
+`Project.Graph` and `Project.Metrics` take a location the same way. See
+[Getting started](docs/guide/getting-started.md) and [Testing and configuration](docs/guide/testing.md)
+for more.
+
+## 🏢 Used By
+
+Organizations whose public repositories use the ArchUnit family of libraries:
+
+- **Neo4j Labs** (ArchUnitTS): [neo4j-labs/nams-plugins](https://github.com/neo4j-labs/nams-plugins)
+- **ICTU** (ArchUnitPython): [ICTU/quality-time](https://github.com/ICTU/quality-time)
+- **GRAIL lab, Université Laval** (ArchUnitPython): [GRAAL-Research/deepparse](https://github.com/GRAAL-Research/deepparse)
+- **Intealth** (ArchUnitTS): [intealth-mda/axc](https://github.com/intealth-mda/axc)
+- **agridata.ch** (ArchUnitTS): [agridata-ch/frontend](https://github.com/agridata-ch/frontend)
+- **Hikari Systems** (ArchUnitRust): [Hikari-Systems/payment-data-service](https://github.com/Hikari-Systems/payment-data-service)
+
+See the [full list in the ArchUnitTS README](https://github.com/LukasNiessen/ArchUnitTS#-used-by).
+
+_Compiled from public GitHub repositories in December 2026. A listing does not imply endorsement. To be added or removed, please open an issue._
+
+## 🐣 Features
+
+This is an overview of what you can do with ArchUnit.NET: one fluent surface over five modules. The
+full documentation — this guide plus a searchable, source-generated API reference for every
+public module, class and method — lives in [docs](docs/index.md). Publishing the canonical
+documentation site is tracked in [issue #42](https://github.com/dragonsec-ai/ArchUnitNET/issues/42).
+
+### Files — what your files may and may not do
+
+```csharp
+Project.ProjectFiles()
+    .InPath("src/**")
+    .Except("src/**/generated/**")
+    .Should()
+    .HaveNoCycles()
+    .AssertPasses();
+```
+
+The scope is the subject of the rule. The object of `should depend on files` is the file selection
+the subject may or must not depend on; `should depend on external modules` matches the targets of
+external edges by module name, the namespace of the framework or package type the code uses
+(`System.Net.Http` for `HttpClient`, however the file imports it), so a third-party policy is one
+chain:
+
+```csharp
+Project.ProjectFiles()
+    .InFolder("src/domain/**")
+    .ShouldNot()
+    .DependOnExternalModules()
+    .Matching("Newtonsoft.Json")
+    .AssertPasses();
+```
+
+`AdhereTo` is a custom rule: a predicate over each selected file's path, name, extension, directory,
+full source text and non-blank line count:
+
+```csharp
+Project.ProjectFiles()
+    .InFolder("src/services/**")
+    .Should()
+    .AdhereTo(file => file.NonBlankLineCount < 300, "services must stay below 300 non-blank lines")
+    .AssertPasses();
+```
+
+Naming and location rules use `HaveName`, `BeInFolder` and `BeInPath`. Guide:
+[Files](docs/guide/files.md).
+
+### Layers — a named-layer policy
+
+```csharp
+Project.Layers()
+    .Layer("App").DefinedByFolder("src/App/**")
+    .Layer("Models").DefinedByFolder("src/Models/**")
+    .WhereLayer("App").MayOnlyDependOnLayers("Models")
+    .AssertPasses();
+```
+
+A policy accumulates declarations and rules and is checked as a whole. The allowlist
+`may only depend on layers(...)` permits exactly the named layers — intra-layer dependencies are
+always allowed, and with no arguments the layer is sealed. The blocklist `may not depend on
+layers(...)` forbids the named layers. Guide: [Layers](docs/guide/layers.md).
+
+### Slices — architecture by feature, not by layer
+
+```csharp
+Project.Slices()
+    .DefinedBy("src/features/(**)/*.cs")
+    .ShouldNot()
+    .ContainDependency("src/features/**", "src/legacy/**")
+    .AssertPasses();
+```
+
+`defined by` names each file's slice from the text a `(**)` capture matches. Rules assert
+dependencies between slices, and `adhere to diagram` checks the actual slicing against a PlantUML
+component diagram:
+
+```csharp
+Project.Slices()
+    .DefinedBy("src/features/(**)/*.cs")
+    .Should()
+    .IgnoringExternalSlices()
+    .AdhereToDiagram("""
+        @startuml
+        component [auth]
+        component [search]
+        [auth] --> [search]
+        @enduml
+        """)
+    .AssertPasses();
+```
+
+`AdhereToDiagramInFile(path)` reads the diagram from a file instead (a relative path is resolved
+against the current working directory). `ToPlantUml()` and `ExportAsPlantUml(path)` render the
+slicing itself as a PlantUML component diagram. Guide: [Slices](docs/guide/slices.md).
+
+### Graph — a report, not a rule
+
+```csharp
+string mermaid = Project.Graph()
+    .FocusingOn("src/Web/**", depth: 2)
+    .CollapsedToFolderDepth(2)
+    .Titled("Web and its neighbourhood")
+    .ToMermaid();
+```
+
+Build a snapshot with `Build()`, render it with `to dot`, `to mermaid`, `to d2`, `to csv`, `to json`
+or `to html`, or write a format to disk with `export as dot(path)` and its siblings. The options
+narrow the scope (`focusing on`, `reachable from`, `dependents of`), include external or self
+dependencies, and collapse file labels. Guide: [Graph](docs/guide/graph.md).
+
+### Metrics — thresholds, not moods
+
+```csharp
+Project.Metrics()
+    .InFolder("src/**")
+    .Count()
+    .MethodCount()
+    .ShouldBeBelow(20)
+    .AssertPasses();
+```
+
+A metric rule reads each selected file's source to measure it: the count section (`method count`,
+`field count`, `lines of code`, `statements`, `imports`, `classes`, `interfaces`), the cohesion
+section (the `lcom96a` … `lcom*` family), the distance section (Robert C. Martin's `abstractness`,
+`instability`, `distance from main sequence`, `coupling factor`, `normalised distance`, plus the
+`not in zone of pain` / `not in zone of uselessness` guards), and `custom metric(name, description,
+calculation)` for a rule over a value of your own. Each section also exports its measurements as an
+HTML report: `export as html(path)`. Guide: [Metrics](docs/guide/metrics.md).
+
+## 🔎 Pattern Matching System
+
+Selectors take globs. Each selector matches a different part of a file's project-relative path,
+which always uses forward slashes:
+
+| Selector | Matches | For `src/Models/Car.cs` |
+| --- | --- | --- |
+| `WithName(glob)` | the file's name, no directory part | `Car.cs` |
+| `InFolder(glob)` | the file's path with its name removed | `src/Models` |
+| `InPath(glob)` | the whole path, folders and name | `src/Models/Car.cs` |
+| `InFile(glob)` | the path without its extension, every separator turned into a dot | `src.Models.Car` |
+
+### Glob syntax
+
+- `*` matches any run of characters within one path segment.
+- `**` matches any number of path segments, including none.
+- `?` matches exactly one character within a segment.
+- `[...]` is a character class; `[!...]` negates it.
+- `(**)` is the capturing form of `**`. Slices use it to name each slice.
+
+A glob matches the whole candidate, not a substring, and matching is case-sensitive. A trailing `/**`
+includes the base path itself, so `InFolder("src/Web/**")` selects `src/Web` and everything beneath
+it, while `InFolder("src/Web")` selects only the files directly in `src/Web`. A backslash in a glob
+counts as a forward slash, so a rule behaves the same on every operating system.
+
+### Combining and excluding
+
+Selectors combine with AND. Each selector's `Except("glob")` (or `Except(Filter)`) companion narrows
+that one selector, as in `.InPath("src/**").Except("src/**/generated/**")`. External modules are
+matched by name with `Matching(glob)`, and repeated `Matching` calls combine with OR. Slices are
+defined with a `(**)` capture, as in `DefinedBy("src/features/(**)/*.cs")`, or with the first capture
+group of a regular expression, `DefinedByRegex(pattern)`.
+
+A selection that matches nothing fails the rule instead of passing (see
+[The Fluent Grammar](#-the-fluent-grammar)), so a typo in a glob is caught. Glob, exclusion and
+slice-pattern semantics are not yet aligned with ArchUnitTS in every detail
+([issue #54](https://github.com/dragonsec-ai/ArchUnitNET/issues/54)).
+
+## 🧩 The Fluent Grammar
+
+A rule reads as a sentence an architect could write:
+
+```
+project files in folder 'src/Web' should not depend on files in folder 'src/Persistence'
+```
 
 Every rule is one chain: `ENTRY → SCOPE → MOOD → PREDICATE → OBJECT → TERMINAL`. Exactly one entry,
 one mood, one predicate and one terminal; scopes and objects chainable.
@@ -123,89 +401,121 @@ The word choice is fixed: a `should equal` or `should be at most` is a defect. T
 predicates are exactly `should be below`, `should be above`, `should be`,
 `should be below or equal to`, `should be above or equal to`, and `should satisfy`.
 
-## The modules, one example each
+Guide: [The fluent grammar](docs/guide/fluent-grammar.md).
 
-### Files — what your files may and may not do
+## 📢 Informative Error Messages
+
+When a rule fails, `.AssertPasses()` throws `AssertionFailedException`. Its message has one line per
+violation and names the files involved, so you or a coding agent know where to look. This is
+`dotnet test` with the quickstart rule failing:
+
+```
+  Failed ArchitectureTests.Web_must_not_depend_on_Persistence [132 ms]
+  Error Message:
+   ArchUnitSharp.Testing.AssertionFailedException : File 'src/Web/CheckoutController.cs' must not depend on 'src/Persistence/OrderRepository.cs'.
+File 'src/Web/OrdersController.cs' must not depend on 'src/Persistence/OrderRepository.cs'.
+```
+
+Each kind of rule has its own sentence. A cycle, a layer violation and a metric read like this:
+
+```
+Cycle: src/Orders/Order.cs → src/Receipts/Receipt.cs → src/Orders/Order.cs
+Layer 'Web' must not depend on layer 'Persistence': 'src/Web/OrdersController.cs' depends on 'src/Persistence/OrderRepository.cs'.
+File 'src/Web/OrdersController.cs': lines of code is 6; should be below 5.
+```
+
+A rule whose selection matched nothing fails with the empty-test message, so a typo such as
+`src/Wbe` does not pass silently:
+
+```
+The rule matched nothing: project files in folder 'src/Wbe' should not depend on files in folder 'src/Persistence'.
+```
+
+Messages name files, not line numbers. They are plain text without colour codes, so they read the
+same in a terminal, a CI log or an agent's context; `Colouriser` (in `ArchUnitSharp.Testing`) colours
+a result if you want ANSI colour. To work with violations as data instead, call `Check()`: each
+`Violation` carries the offending files, edge, cycle or value.
+
+## 📝 Debug Logging & Configuration
+
+`.AssertPasses()`, `.AssertFails()` and `Check()` take an optional `CheckOptions` (namespace
+`ArchUnitSharp.Common.Extraction`); `null` means the defaults.
+
+| Property | Default | What it controls |
+| --- | --- | --- |
+| `AllowEmptyTests` | `false` | whether a rule that matches nothing is allowed to pass; when `false` it is an `EmptyTestViolation` |
+| `Logging` | `None` | how much a check logs while it runs; levels are `None`, `Debug`, `Info`, `Warn`, `Error`. With `Warn`, `Info` or `Debug` the log also lists the graph's diagnostics: what the analysis could not resolve, such as an unrestored project |
+| `LogFile` | `null` | the optional file a check's log is written to, so a CI run can archive the log as a build artifact |
+| `ClearCache` | `false` | whether the extraction cache is bypassed so the graph is rebuilt from source |
+| `IgnoreTestCode` | `false` | whether files in test folders, and their dependencies, are excluded from the analysis |
+| `IgnoreGeneratedCode` | `false` | whether generated source files (such as `*.g.cs` and `*.designer.cs`), and their dependencies, are excluded |
 
 ```csharp
+var options = new CheckOptions
+{
+    Logging = LoggingLevel.Debug,
+    LogFile = new LogFileOptions { Directory = "logs" },
+};
+
 Project.ProjectFiles()
-    .InPath("src/**")
-    .Except("src/**/generated/**")
-    .Should()
-    .HaveNoCycles()
-    .AssertPasses();
-```
-
-The scope is the subject of the rule. The object of `should depend on files` is the file selection
-the subject may or must not depend on; `should depend on external modules` matches the targets of
-external edges by module name, the namespace of the framework or package type the code uses
-(`System.Net.Http` for `HttpClient`, however the file imports it), so a third-party policy is one
-chain.
-
-### Layers — a named-layer policy
-
-```csharp
-Project.Layers()
-    .Layer("App").DefinedByFolder("src/App/**")
-    .Layer("Models").DefinedByFolder("src/Models/**")
-    .WhereLayer("App").MayOnlyDependOnLayers("Models")
-    .AssertPasses();
-```
-
-A policy accumulates declarations and rules and is checked as a whole. The allowlist
-`may only depend on layers(...)` permits exactly the named layers — intra-layer dependencies are
-always allowed, and with no arguments the layer is sealed. The blocklist `may not depend on
-layers(...)` forbids the named layers.
-
-### Slices — architecture by feature, not by layer
-
-```csharp
-Project.Slices()
-    .DefinedBy("src/features/(**)/*.cs")
+    .InFolder("src/Web/**")
     .ShouldNot()
-    .ContainDependency("src/features/**", "src/legacy/**")
-    .AssertPasses();
+    .DependOn()
+    .InFolder("src/Persistence/**")
+    .AssertPasses(options);
 ```
 
-`defined by` names each file's slice from the text a `(**)` capture matches. Rules assert
-dependencies between slices, and `adhere to diagram` checks the actual slicing against a PlantUML
-component diagram.
+Logging is off by default, and a check writes its log only to a file: with `LogFile` set, each check
+writes a timestamped file such as `logs/archunit-20260831-214630.log`, creating the directory. Allow
+empty tests only when an empty result is genuinely valid.
 
-### Graph — a report, not a rule
+The dependency graph is extracted once per project and cached for the rest of the process. If your
+tests edit source files between checks, call `GraphCache.Clear()` (namespace `ArchUnitSharp.Extraction`)
+to rebuild it, or set `ClearCache` for one check. `ClearCache`, `IgnoreTestCode` and
+`IgnoreGeneratedCode` choose the graph a check runs against, for every rule an entry point
+(`Project.*`) builds; a graph report takes them from `WithCheckOptions(options)`. The two toggles
+filter the one cached graph rather than rebuilding it.
 
-```csharp
-string mermaid = Project.Graph()
-    .FocusingOn("src/Web/**", depth: 2)
-    .CollapsedToFolderDepth(2)
-    .Titled("Web and its neighbourhood")
-    .ToMermaid();
-```
+Failures that are not rule outcomes throw: `TechnicalError` for a project that cannot be located or a
+file that cannot be read or written, `UserError` for a malformed pattern or diagram. Guide:
+[Testing and configuration](docs/guide/testing.md).
 
-Build a snapshot with `Build()`, render it with `to dot`, `to mermaid`, `to d2`, `to csv`, `to json`
-or `to html`, or write a format to disk with `export as dot(path)` and its siblings. The options
-narrow the scope (`focusing on`, `reachable from`, `dependents of`), include external or self
-dependencies, and collapse file labels.
+## 🔲 Core Modules
 
-### Metrics — thresholds, not moods
+ArchUnit.NET has the following modules. All of them ship in the one `ArchUnit` package.
 
-```csharp
-Project.Metrics()
-    .InFolder("src/**")
-    .Count()
-    .MethodCount()
-    .ShouldBeBelow(20)
-    .AssertPasses();
-```
+| Module | Description | Links |
+| --- | --- | --- |
+| **Files** | File and folder based rules: cycles, naming, location, dependencies, custom predicates | [`src/ArchUnitSharp.Files/`](src/ArchUnitSharp.Files/) • [Guide](docs/guide/files.md) |
+| **Layers** | A named-layer policy: allowlists and blocklists over groups of files | [`src/ArchUnitSharp.Layers/`](src/ArchUnitSharp.Layers/) • [Guide](docs/guide/layers.md) |
+| **Slices** | Architecture by feature: slicing patterns, forbidden dependencies, PlantUML adherence | [`src/ArchUnitSharp.Slices/`](src/ArchUnitSharp.Slices/) • [Guide](docs/guide/slices.md) |
+| **Graph** | Dependency-graph reports in six output formats | [`src/ArchUnitSharp.Graph/`](src/ArchUnitSharp.Graph/) • [Guide](docs/guide/graph.md) |
+| **Metrics** | Count, cohesion (LCOM), distance and custom metrics, with threshold rules and HTML reports | [`src/ArchUnitSharp.Metrics/`](src/ArchUnitSharp.Metrics/) • [Guide](docs/guide/metrics.md) |
+| **Testing** | `.AssertPasses()` / `.AssertFails()` and the static `RuleAssert` helper | [`src/ArchUnitSharp.Testing/`](src/ArchUnitSharp.Testing/) • [Guide](docs/guide/testing.md) |
 
-A metric rule reads each selected file's source to measure it: the count section (`method count`,
-`field count`, `lines of code`, `statements`, `imports`, `classes`, `interfaces`), the cohesion
-section (the `lcom96a` … `lcom*` family), the distance section (Robert C. Martin's `abstractness`,
-`instability`, `distance from main sequence`, `coupling factor`, `normalised distance`, plus the
-`not in zone of pain` / `not in zone of uselessness` guards), and `custom metric(name, description,
-calculation)` for a rule over a value of your own. Each section also exports its measurements as an
-HTML report: `export as html(path)`.
+Beneath them, `ArchUnitSharp.Extraction` reads the C# source tree, `ArchUnitSharp.Projection` does
+the pure graph work and `ArchUnitSharp.Common` is the shared kernel. `ArchUnitSharp` is the public
+surface with the `Project.*` entry points. [AGENTS.md](AGENTS.md) describes the layout and its
+dependency rules.
 
-## What the graph sees
+## 🕵️ Technical Deep Dive
+
+ArchUnit.NET is a fluent, chainable rule DSL over a graph of your project's files and their
+dependencies, in the spirit of ArchUnit. The library analyses a project's C# source tree into a
+file-to-file dependency graph and lets a test project assert rules over that graph — that files sit
+where they should, that layers only depend on the layers they may, that slices stay free of
+forbidden cross-feature edges, that metrics stay under a threshold. It compiles each project the way
+the SDK would (its global and implicit usings, preprocessor symbols, and framework, package and
+project references) and binds every type and member the code uses with Roslyn, so an edge runs from
+the file that uses a type to the file that declares it. [What the graph sees](#what-the-graph-sees)
+has the details.
+
+Every file gets a self-edge, so a file with no dependencies still appears in the graph, and parallel
+edges are merged. Globs compile to a regular expression in exactly one place. Violations carry data,
+not prose; the message text is built in `ArchUnitSharp.Testing`. [AGENTS.md](AGENTS.md) lists these
+invariants.
+
+### What the graph sees
 
 A file depends on a type when its code uses the type: names it anywhere (a declaration, `new`, a
 cast, `typeof`, `nameof`, an attribute, a pattern, a generic argument or constraint, a fully
@@ -234,7 +544,16 @@ projects it references.
   leaves that line's references out of the graph; `// archunit: ignore MyApp.Legacy` leaves out only
   the references into that namespace or below it.
 
-## What is not implemented yet
+### ArchUnit.NET uses ArchUnit.NET
+
+The [dogfood suite](tests/ArchUnitSharp.Dogfood.Tests/DogfoodArchitectureTests.cs) runs the library
+against its own source and enforces the module rules from [AGENTS.md](AGENTS.md): the kernel stays
+isolated, the domain modules stay apart, nothing depends on the public surface, and the module
+dependency graph is acyclic. CI runs it as a separate job.
+
+## 🚧 Limitations
+
+What is not implemented yet:
 
 - **Some predicates are positive-mood only.** `should have no cycles` (files) and `should adhere to
   diagram` (slices) have no `should not` form.
@@ -247,6 +566,44 @@ projects it references.
 - **`except` is limited.** It narrows the files and metrics selectors and the depend-on objects;
   layer definitions, slice definitions and graph report options do not take it.
 
-## License
+See also the [limitations guide](docs/guide/limitations.md). Features of the previous
+implementation that are deferred, such as slice-level cycles, architecture presets, JSON
+configuration and baselines, are listed in the
+[migration guide](docs/guide/migration.md#legacy-feature-status).
+
+## 🦊 Contributing
+
+The implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
+loop. Development conventions are in [AGENTS.md](AGENTS.md). Known correctness limitations and
+the migration work are tracked in [this repository's issues](https://github.com/LukasNiessen/ArchUnitNET/issues).
+Deviations from the conventions are recorded in [NOTES.md](NOTES.md).
+
+With the .NET 10 SDK, these are the build, lint and test steps CI runs:
+
+```bash
+dotnet restore ArchUnitSharp.sln
+dotnet build ArchUnitSharp.sln --no-restore
+dotnet format ArchUnitSharp.sln --verify-no-changes --no-restore
+dotnet test ArchUnitSharp.sln --no-restore
+```
+
+`dotnet test tests/ArchUnitSharp.Dogfood.Tests` runs the dogfood suite on its own.
+[Building and releasing packages](docs/guide/release.md) covers packing and the release workflow.
+
+## 💟 Community
+
+### Contributors
+
+<a href="https://github.com/dragonsec-ai/ArchUnitNET/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=dragonsec-ai/ArchUnitNET" />
+</a>
+
+### Questions
+
+Found a bug? Want to discuss a feature? Open an [issue on GitHub](https://github.com/dragonsec-ai/ArchUnitNET/issues).
+
+If ArchUnit.NET helps your project, please consider starring the repository 💚
+
+## 📄 License
 
 MIT. See [LICENSE](LICENSE).
