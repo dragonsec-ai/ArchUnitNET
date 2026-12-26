@@ -10,12 +10,11 @@ A rule's terminal implements `ICheckable` and is checked with `Check(CheckOption
 `IReadOnlyList<Violation>` — an empty list means the rule passed. Asserting that outcome is the
 testing module's job.
 
-**Under xUnit**, reference `ArchUnitSharp.Testing.Xunit` and end the chain with `.AssertPasses()` or
-`.AssertFails()`:
+End the chain with `.AssertPasses()` or `.AssertFails()` from `ArchUnitSharp.Testing`:
 
 ```csharp
 using ArchUnitSharp;
-using ArchUnitSharp.Testing.Xunit;
+using ArchUnitSharp.Testing;
 using Xunit;
 
 [Fact]
@@ -30,14 +29,10 @@ public void Web_must_not_depend_on_Persistence()
 }
 ```
 
-The adapter is native under xUnit (an import-time detector makes the surface xUnit-native when a live
-xUnit run loads) and silently falls back to the framework-agnostic helper otherwise, so NUnit and
-MSTest are covered by the same call.
-
-**Under any other framework**, or with no adapter, use the framework-agnostic helper
-`RuleAssert.Passes(rule, options?)` / `RuleAssert.Fails(rule, options?)`. It works with every
-framework and needs no configuration — a passing rule returns normally, a failing one raises
-`AssertionFailedException`, which every test framework reports as a failed test.
+The same call works under xUnit, NUnit and MSTest and needs no configuration: a passing rule
+returns normally, a failing one raises `AssertionFailedException`, which every test framework
+reports as a failed test. `RuleAssert.Passes(rule, options?)` / `RuleAssert.Fails(rule, options?)`
+are the same assertions as static calls:
 
 ```csharp
 using ArchUnitSharp.Testing;

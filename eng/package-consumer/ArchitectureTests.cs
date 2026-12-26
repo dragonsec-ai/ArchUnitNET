@@ -3,7 +3,6 @@ using ArchUnitSharp.Common.Extraction;
 using ArchUnitSharp.Extraction;
 using ArchUnitSharp.Metrics;
 using ArchUnitSharp.Testing;
-using ArchUnitSharp.Testing.Xunit;
 using Xunit;
 
 public sealed class ArchitectureTests
@@ -20,7 +19,7 @@ public sealed class ArchitectureTests
 
         Assert.Single(Rule().Check());
         Rule().AssertFails();
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Rule().AssertPasses());
+        Assert.Throws<AssertionFailedException>(() => Rule().AssertPasses());
         RuleAssert.Fails(Rule());
         Assert.Throws<AssertionFailedException>(() => RuleAssert.Passes(Rule()));
 
@@ -41,7 +40,7 @@ public sealed class ArchitectureTests
 
         Assert.Single(Rule().Check());
         Rule().AssertFails();
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Rule().AssertPasses());
+        Assert.Throws<AssertionFailedException>(() => Rule().AssertPasses());
         fixture.Write("src/Receipts/Receipt.cs", "namespace Demo.Receipts; public class Receipt { }");
         Assert.Empty(Rule().Check());
         Rule().AssertPasses();
@@ -59,7 +58,7 @@ public sealed class ArchitectureTests
         Assert.Equal(5, violation.Value);
         Rule().AssertFails();
         RuleAssert.Fails(Rule());
-        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Rule().AssertPasses());
+        var error = Assert.Throws<AssertionFailedException>(() => Rule().AssertPasses());
         Assert.Contains("src/Orders/Order.cs", error.Message);
         Assert.Contains("5", error.Message);
         Assert.Contains("3", error.Message);

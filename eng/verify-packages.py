@@ -18,8 +18,8 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-# Two packages ship the whole library. ArchUnit bundles every module assembly, so users
-# install one package; ArchUnit.Xunit adds the xUnit adapter on top of it.
+# One package ships the whole library: ArchUnit bundles every module assembly, so users
+# install one package. Its AssertPasses()/AssertFails() work under every test framework.
 PACKAGES = {
     "ArchUnit": {
         "assemblies": [
@@ -37,16 +37,17 @@ PACKAGES = {
         "internal_dependencies": set(),
         "external_dependencies": {"Microsoft.CodeAnalysis.CSharp"},
     },
-    "ArchUnit.Xunit": {
-        "assemblies": ["ArchUnitSharp.Testing.Xunit"],
-        "internal_dependencies": {"ArchUnit"},
-        "external_dependencies": {"xunit.assert"},
-    },
 }
+
+# Source projects that are deliberately not packed. The xUnit-native adapter stays in the
+# repository, but the package's framework-agnostic assertions cover xUnit as well.
+UNPACKED = {"ArchUnitSharp.Testing.Xunit"}
 
 
 def inspect_packages(repository, feed, version, require_license):
     projects = {p.stem for p in (repository / "src").glob("*/*.csproj")}
+    require(UNPACKED <= projects, f"Unknown unpacked projects: {UNPACKED - projects}")
+    projects -= UNPACKED
     shipped = [assembly for package in PACKAGES.values() for assembly in package["assemblies"]]
     require(sorted(shipped) == sorted(projects), f"Every source project must ship in exactly one package. Unshipped: {projects - set(shipped)}; unknown: {set(shipped) - projects}")
     expected = {f"{identity}.{version}.nupkg" for identity in PACKAGES}
@@ -75,7 +76,7 @@ def inspect_packages(repository, feed, version, require_license):
             require(not any(".Tests" in name for name in names), f"{identity}: test artifacts leaked")
             if require_license:
                 license_node = metadata.find("n:license", namespace)
-                require(license_node is not None and license_node.get("type") == "file" and license_node.text == "LICENSE", f"{identity}: publication requires the reviewed LICENSE metadata (#53)")
+                require(license_node is not None and license_node.get("type") == "expression" and license_node.text == "MIT", f"{identity}: publication requires the MIT license expression")
                 require("LICENSE" in names and package.read("LICENSE").strip(), f"{identity}: missing license text")
             groups = metadata.findall("n:dependencies/n:group", namespace)
             require(len(groups) == 1 and groups[0].get("targetFramework") == "net10.0", f"{identity}: unexpected framework groups")
@@ -86,7 +87,7 @@ def inspect_packages(repository, feed, version, require_license):
                 require(dependencies[dependency] in (version, f"[{version}, )", f"[{version},)"), f"{identity}: incorrect dependency version for {dependency}")
             external = set(dependencies) - internal
             require(external == spec["external_dependencies"], f"{identity}: unexpected external dependencies: {external}")
-    print(f"Inspected all {len(expected)} packages at {version}.", flush=True)
+    print(f"Inspected {len(expected)} package(s) at {version}.", flush=True)
     return set(PACKAGES)
 
 
@@ -106,7 +107,6 @@ def test_consumer(repository, feed, version, identities, public):
         if not public:
             local = ET.SubElement(mapping, "packageSource", key="local")
             ET.SubElement(local, "package", pattern="ArchUnit")
-            ET.SubElement(local, "package", pattern="ArchUnit.*")
         remote = ET.SubElement(mapping, "packageSource", key="nuget")
         ET.SubElement(remote, "package", pattern="*")
         fallback = ET.SubElement(configuration, "fallbackPackageFolders")

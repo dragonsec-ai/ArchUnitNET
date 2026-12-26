@@ -34,17 +34,15 @@ documentation site is tracked in [issue #42](https://github.com/LukasNiessen/Arc
 ## Install
 
 The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to a
-.NET 10 test project, plus the xUnit adapter if you use xUnit:
+.NET 10 test project:
 
-    dotnet add package ArchUnit --prerelease
-    dotnet add package ArchUnit.Xunit --prerelease
+    dotnet add package ArchUnit
 
-`ArchUnit` is the whole library in one package: the entry point `Project.ProjectFiles()` and the
-other `Project.*` nouns, and the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
-`RuleAssert.Fails(rule)`, which works under every test framework and needs no configuration.
-`ArchUnit.Xunit` makes a rule terminal assert natively under xUnit through `.AssertPasses()` and
-`.AssertFails()`. It builds on `xunit.assert` 2.x, so in an xUnit v3 project use `RuleAssert`
-instead. The namespaces are `ArchUnitSharp`.
+That one package is the whole library: the entry point `Project.ProjectFiles()` and the other
+`Project.*` nouns, plus the assertions. End a rule with `.AssertPasses()` or `.AssertFails()`
+(namespace `ArchUnitSharp.Testing`). They work under xUnit, NUnit and MSTest and need no
+configuration; `RuleAssert.Passes(rule)` / `RuleAssert.Fails(rule)` are the same assertions as
+static calls. The namespaces are `ArchUnitSharp`.
 
 Version 3 replaces the earlier `ArchUnit` 2.4.0-alpha.2 package with a new implementation. It is a
 breaking .NET 10 and API transition, not an in-place upgrade: see the
@@ -59,7 +57,7 @@ whole repository:
 ```csharp
 using ArchUnitSharp;
 using ArchUnitSharp.Extraction;
-using ArchUnitSharp.Testing.Xunit;
+using ArchUnitSharp.Testing;
 using Xunit;
 
 public class ArchitectureTests
@@ -216,3 +214,7 @@ HTML report: `export as html(path)`.
   layer definitions, slice definitions and graph report options do not take it.
 - **The graph is an import graph.** Dependencies are the project's `using` directives resolved
   through Roslyn, not every type reference inside a method body.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

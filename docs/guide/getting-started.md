@@ -11,18 +11,17 @@ The .NET 10 SDK. Every project targets `net10.0`.
 ## Install
 
 The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to your
-test project, plus the xUnit adapter if you use xUnit:
+test project:
 
 ```
-dotnet add package ArchUnit --prerelease
-dotnet add package ArchUnit.Xunit --prerelease
+dotnet add package ArchUnit
 ```
 
 `ArchUnit` contains the whole library: the entry point `Project.ProjectFiles()` and the other
-`Project.*` nouns, and the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
-`RuleAssert.Fails(rule)`, which works with every framework and needs no configuration.
-`ArchUnit.Xunit` makes a rule terminal assert natively under xUnit through `.AssertPasses()` and
-`.AssertFails()`. It builds on `xunit.assert` 2.x, so in an xUnit v3 project use `RuleAssert` instead.
+`Project.*` nouns, plus the assertions. End a rule with `.AssertPasses()` or `.AssertFails()`
+(namespace `ArchUnitSharp.Testing`). They work with every test framework and need no
+configuration; `RuleAssert.Passes(rule)` / `RuleAssert.Fails(rule)` are the same assertions as
+static calls.
 
 ## A first rule in ten lines
 
@@ -33,7 +32,7 @@ whole repository:
 ```csharp
 using ArchUnitSharp;
 using ArchUnitSharp.Extraction;
-using ArchUnitSharp.Testing.Xunit;
+using ArchUnitSharp.Testing;
 using Xunit;
 
 public class ArchitectureTests

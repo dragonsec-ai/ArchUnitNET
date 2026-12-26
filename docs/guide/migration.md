@@ -6,18 +6,17 @@ the previous source is preserved in [Deprecated-ArchUnitNET](https://github.com/
 
 ## Distribution and runtime
 
-The first release is `3.0.0-beta.1`. It requires .NET 10; a .NET 8 or 9 test project cannot
+The first release is `3.0.0`. It requires .NET 10; a .NET 8 or 9 test project cannot
 reference it. The application being inspected is a C# source tree and need not itself target
 .NET 10.
 
 The package keeps the `ArchUnit` install identity and contains the whole library; its assemblies
-and namespaces are `ArchUnitSharp`. For xUnit, also install `ArchUnit.Xunit`. Under any other test
-framework, use the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert`, which ships in
-`ArchUnit`. There are no native NUnit or MSTest adapters.
+and namespaces are `ArchUnitSharp`. Assert with `rule.AssertPasses()` / `rule.AssertFails()`
+(namespace `ArchUnitSharp.Testing`), which work under every test framework; there is no
+framework-specific adapter to install.
 
 ```sh
-dotnet add package ArchUnit --version 3.0.0-beta.1
-dotnet add package ArchUnit.Xunit --version 3.0.0-beta.1
+dotnet add package ArchUnit
 ```
 
 ## API changes
@@ -28,8 +27,8 @@ dotnet add package ArchUnit.Xunit --version 3.0.0-beta.1
 | `ArchUnit.ProjectFiles(path)` | `Project.ProjectFiles(ProjectLocator.Locate(path))` |
 | `DependOnFiles()` | `DependOn()` |
 | `await rule.CheckAsync()` | `rule.Check()` |
-| `await rule.PassesAsync()` | `rule.AssertPasses()` from the `ArchUnit.Xunit` package (namespace `ArchUnitSharp.Testing.Xunit`) |
-| Framework-specific old adapters | xUnit adapter or `RuleAssert.Passes(rule)` |
+| `await rule.PassesAsync()` | `rule.AssertPasses()` (namespace `ArchUnitSharp.Testing`) |
+| Framework-specific old adapters | `rule.AssertPasses()` or `RuleAssert.Passes(rule)` under every framework |
 | `Metrics<T>()` | Source selection with `Project.Metrics(location)`; type-scoped entry is unsupported |
 | `{Layer}` / `{Slice}` grouping | Explicit named layer definitions / slice glob captures |
 
@@ -41,7 +40,6 @@ new files, layers, slices, metrics and assertion surfaces using packages alone.
 using ArchUnitSharp;
 using ArchUnitSharp.Extraction;
 using ArchUnitSharp.Testing;
-using ArchUnitSharp.Testing.Xunit;
 
 var location = ProjectLocator.Locate("/path/to/source-project");
 ```
@@ -55,7 +53,7 @@ and its asynchronous assertion with:
 var rule = Project.ProjectFiles(location)
     .InFolder("src/App/**").ShouldNot().DependOn().InFolder("src/Storage/**");
 rule.AssertPasses();
-// Alternative without a framework-native adapter:
+// The same assertion as a static call:
 RuleAssert.Passes(rule);
 // Or inspect structured violations directly:
 var violations = rule.Check();
