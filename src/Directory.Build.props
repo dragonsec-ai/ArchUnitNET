@@ -11,6 +11,8 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The ArchUnit.NET logo, shown as the package icon on nuget.org. -->
+    <PackageIcon>icon.png</PackageIcon>
     <PackageTags>architecture;testing;csharp;archunit</PackageTags>
     <!-- MIT, like the other ArchUnit ports. The root LICENSE text also ships in the package. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -18,5 +20,6 @@
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="/" />
     <None Include="$(MSBuildThisFileDirectory)../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../assets/logo-rounded.png" Pack="true" PackagePath="icon.png" Visible="false" />
   </ItemGroup>
 </Project>

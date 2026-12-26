@@ -68,6 +68,7 @@ def inspect_packages(repository, feed, version, require_license):
             require(text("id") == identity and text("version") == version, f"{identity}: wrong identity/version")
             require("Robey Beswick" in (text("authors") or ""), f"{identity}: missing original-author attribution")
             require(text("readme") == "README.md" and "README.md" in names, f"{identity}: missing README")
+            require(text("icon") == "icon.png" and "icon.png" in names, f"{identity}: missing package icon")
             repository_metadata = metadata.find("n:repository", namespace)
             require(repository_metadata is not None and repository_metadata.get("url") == "https://github.com/dragonsec-ai/ArchUnitNET", f"{identity}: incorrect repository")
             libraries = {n for n in names if n.startswith("lib/")}

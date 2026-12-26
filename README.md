@@ -1,6 +1,10 @@
 # ArchUnit.NET - Architecture Testing
 
 <div align="center" name="top">
+  <img align="center" src="assets/logo-rounded.png" width="150" height="150" alt="ArchUnit.NET Logo">
+
+<!-- spacer -->
+<p></p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Build & tests](https://img.shields.io/github/actions/workflow/status/dragonsec-ai/ArchUnitNET/ci.yml?branch=main&label=build%20%26%20tests)](https://github.com/dragonsec-ai/ArchUnitNET/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/ArchUnit)](https://www.nuget.org/packages/ArchUnit)
 
