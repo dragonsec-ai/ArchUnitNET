@@ -47,6 +47,6 @@ rule terminal assert natively in your suite.
 ## Status
 
 This implementation was built with the [ArchUnitDev](https://github.com/RobeyBeswick/ArchUnitDev)
-loop and is not yet published to NuGet. Existing `ArchUnit` packages contain the previous
-implementation; use this version from source. See [Getting started](guide/getting-started.md) for the
-install steps and [Limitations](guide/limitations.md) for what is not implemented yet.
+loop and is published on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit) from version
+3.0.0-beta.1, replacing the previous implementation. See [Getting started](guide/getting-started.md)
+for the install steps and [Limitations](guide/limitations.md) for what is not implemented yet.

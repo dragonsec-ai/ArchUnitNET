@@ -2,26 +2,49 @@
 
   <PropertyGroup>
     <PackageId>ArchUnit</PackageId>
+    <IsPackable>true</IsPackable>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- One package for the whole library: the module assemblies ship inside it. -->
+    <!-- Packing without a build resolves the modules' existing outputs instead of rebuilding them. -->
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeModuleAssembliesInPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="ArchUnitSharp.Tests" />
   </ItemGroup>
 
+  <!-- The modules are bundled into this package, so they must not become package dependencies. -->
   <ItemGroup>
-    <ProjectReference Include="..\ArchUnitSharp.Common\ArchUnitSharp.Common.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Extraction\ArchUnitSharp.Extraction.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Files\ArchUnitSharp.Files.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Graph\ArchUnitSharp.Graph.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Layers\ArchUnitSharp.Layers.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Metrics\ArchUnitSharp.Metrics.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Slices\ArchUnitSharp.Slices.csproj" />
+    <ProjectReference Include="..\ArchUnitSharp.Common\ArchUnitSharp.Common.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Extraction\ArchUnitSharp.Extraction.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Files\ArchUnitSharp.Files.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Graph\ArchUnitSharp.Graph.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Layers\ArchUnitSharp.Layers.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Metrics\ArchUnitSharp.Metrics.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Projection\ArchUnitSharp.Projection.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Slices\ArchUnitSharp.Slices.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Testing\ArchUnitSharp.Testing.csproj" PrivateAssets="all" />
   </ItemGroup>
+
+  <!-- Package dependencies of the bundled modules. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+  </ItemGroup>
+
+  <Target Name="IncludeModuleAssembliesInPackage" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <_ModuleAssembly Include="@(ReferenceCopyLocalPaths)"
+                       Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+      <_ModuleDocumentation Include="@(_ModuleAssembly->'%(RootDir)%(Directory)%(Filename).xml')" />
+      <BuildOutputInPackage Include="@(_ModuleAssembly)" />
+      <BuildOutputInPackage Include="@(_ModuleDocumentation)" Condition="Exists('%(FullPath)')" />
+    </ItemGroup>
+  </Target>
 
 </Project>

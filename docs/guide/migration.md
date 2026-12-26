@@ -6,22 +6,18 @@ the previous source is preserved in [Deprecated-ArchUnitNET](https://github.com/
 
 ## Distribution and runtime
 
-The proposed first release is `3.0.0-beta.1`. It is **not yet published**. The source and
-packages require .NET 10; a .NET 8 or 9 test project cannot reference them. The application
-being inspected is a C# source tree and need not itself target .NET 10.
+The first release is `3.0.0-beta.1`. It requires .NET 10; a .NET 8 or 9 test project cannot
+reference it. The application being inspected is a C# source tree and need not itself target
+.NET 10.
 
-The composition-root package keeps the `ArchUnit` install identity. Its assembly and
-namespaces are `ArchUnitSharp`. Ten supporting `ArchUnitSharp.*` packages carry the same
-version. For xUnit, install `ArchUnit` and `ArchUnitSharp.Testing.Xunit`; for a generic
-assertion helper, install `ArchUnit` and `ArchUnitSharp.Testing`. All other module
-dependencies restore transitively. There are no current native NUnit or MSTest adapters.
-
-To try the locally built packages before publication, follow [the release guide](release.md).
-Once the exact version is publicly available, the equivalent xUnit installation is:
+The package keeps the `ArchUnit` install identity and contains the whole library; its assemblies
+and namespaces are `ArchUnitSharp`. For xUnit, also install `ArchUnit.Xunit`. Under any other test
+framework, use the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert`, which ships in
+`ArchUnit`. There are no native NUnit or MSTest adapters.
 
 ```sh
 dotnet add package ArchUnit --version 3.0.0-beta.1
-dotnet add package ArchUnitSharp.Testing.Xunit --version 3.0.0-beta.1
+dotnet add package ArchUnit.Xunit --version 3.0.0-beta.1
 ```
 
 ## API changes
@@ -32,7 +28,7 @@ dotnet add package ArchUnitSharp.Testing.Xunit --version 3.0.0-beta.1
 | `ArchUnit.ProjectFiles(path)` | `Project.ProjectFiles(ProjectLocator.Locate(path))` |
 | `DependOnFiles()` | `DependOn()` |
 | `await rule.CheckAsync()` | `rule.Check()` |
-| `await rule.PassesAsync()` | `rule.AssertPasses()` from `ArchUnitSharp.Testing.Xunit` |
+| `await rule.PassesAsync()` | `rule.AssertPasses()` from the `ArchUnit.Xunit` package (namespace `ArchUnitSharp.Testing.Xunit`) |
 | Framework-specific old adapters | xUnit adapter or `RuleAssert.Passes(rule)` |
 | `Metrics<T>()` | Source selection with `Project.Metrics(location)`; type-scoped entry is unsupported |
 | `{Layer}` / `{Slice}` grouping | Explicit named layer definitions / slice glob captures |
@@ -139,8 +135,6 @@ tracked in issue #54; this release does not claim glob compatibility with every 
 
 ## Remaining release work
 
-Issue #53 stays open until the promoted implementation's license/provenance is confirmed,
-the package identity/version choices are reviewed, the complete package graph is published
-and publicly verified, and the website accurately reflects this API and runtime boundary.
-The owner of the former `RobeyBeswick/ArchUnitSharp` repository must also coordinate its
-redirect or retirement; this change does not claim that owner action is complete.
+The website should reflect this API and runtime boundary. The owner of the former
+`RobeyBeswick/ArchUnitSharp` repository must also coordinate its redirect or retirement; this
+change does not claim that owner action is complete.

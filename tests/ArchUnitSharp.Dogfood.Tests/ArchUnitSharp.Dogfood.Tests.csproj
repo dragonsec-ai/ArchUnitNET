@@ -18,6 +18,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ArchUnitSharp\ArchUnitSharp.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Common\ArchUnitSharp.Common.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Extraction\ArchUnitSharp.Extraction.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Files\ArchUnitSharp.Files.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Graph\ArchUnitSharp.Graph.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Layers\ArchUnitSharp.Layers.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Metrics\ArchUnitSharp.Metrics.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Projection\ArchUnitSharp.Projection.csproj" />
+    <ProjectReference Include="..\..\src\ArchUnitSharp.Slices\ArchUnitSharp.Slices.csproj" />
   </ItemGroup>
 
 </Project>

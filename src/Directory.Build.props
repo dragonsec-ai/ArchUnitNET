@@ -2,7 +2,8 @@
   <PropertyGroup>
     <Version Condition="'$(Version)' == ''">3.0.0-beta.1</Version>
     <PackageId>$(MSBuildProjectName)</PackageId>
-    <IsPackable>true</IsPackable>
+    <!-- Only ArchUnit and ArchUnit.Xunit are packed; see docs/guide/release.md. -->
+    <IsPackable>false</IsPackable>
     <Authors>Robey Beswick;ArchUnit.NET contributors</Authors>
     <Description>Architecture tests for C# source: file dependencies, layers, slices, graphs, and metrics.</Description>
     <PackageProjectUrl>https://github.com/dragonsec-ai/ArchUnitNET</PackageProjectUrl>
