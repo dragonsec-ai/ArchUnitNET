@@ -26,7 +26,7 @@ static calls.
 ## A first rule in ten lines
 
 A rule is checked from a test. The entry point locates your project by walking up from the current
-working directory to the nearest `.sln` or `.csproj`, so a test under the repository root sees the
+working directory to the nearest `.sln`, `.slnx` or `.csproj`, so a test under the repository root sees the
 whole repository:
 
 ```csharp

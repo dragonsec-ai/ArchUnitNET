@@ -9,7 +9,7 @@ using ArchUnitSharp.Extraction;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The locator searches for a <c>.sln</c> at or above the start directory first and only falls back
+/// The locator searches for a <c>.sln</c> or <c>.slnx</c> at or above the start directory first and only falls back
 /// to a <c>.csproj</c> when no ancestor holds a solution, so handed the test output directory it
 /// walks straight past the test project's own <c>.csproj</c> to <c>ArchUnitSharp.sln</c> at the
 /// repository root — the whole repository, not just this suite's handful of files.

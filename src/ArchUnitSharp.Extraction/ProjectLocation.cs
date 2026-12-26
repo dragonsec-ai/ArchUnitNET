@@ -7,11 +7,11 @@ namespace ArchUnitSharp.Extraction;
 /// <remarks>
 /// <para>
 /// Exactly one of <see cref="SolutionFile"/> and <see cref="ProjectFile"/> is set by the locator: a
-/// <c>.sln</c> wins when one exists at or above the search start, and a <c>.csproj</c> is used only
+/// <c>.sln</c> or <c>.slnx</c> wins when one exists at or above the search start, and a <c>.csproj</c> is used only
 /// when no solution does. The constructor requires at least one of them, so a location always names
 /// the file that locates it. A locating file cannot be removed once present: a
 /// <see langword="with"/> expression may add the other locating file but cannot clear the one already
-/// set, so changing which file locates a project — replacing a <c>.sln</c> with a <c>.csproj</c> or
+/// set, so changing which file locates a project — replacing a solution file with a <c>.csproj</c> or
 /// vice versa — requires constructing a new <see cref="ProjectLocation"/>.
 /// </para>
 /// <para>
@@ -47,7 +47,7 @@ public sealed record ProjectLocation
     }
 
     /// <summary>
-    /// The forward-slash normalised path of the <c>.sln</c> that locates the project, or
+    /// The forward-slash normalised path of the <c>.sln</c> or <c>.slnx</c> that locates the project, or
     /// <see langword="null"/> when the project was located by a <see cref="ProjectFile"/> instead.
     /// When set, it must not be empty, and it cannot be cleared once present: removing a locating
     /// file from a location requires a new <see cref="ProjectLocation"/>.
@@ -74,7 +74,7 @@ public sealed record ProjectLocation
     /// Creates a project location.
     /// </summary>
     /// <param name="root">The path of the project root; must not be <see langword="null"/> or empty.</param>
-    /// <param name="solutionFile">The path of the locating <c>.sln</c>, or <see langword="null"/> when the project is located by a project file.</param>
+    /// <param name="solutionFile">The path of the locating <c>.sln</c> or <c>.slnx</c>, or <see langword="null"/> when the project is located by a project file.</param>
     /// <param name="projectFile">The path of the locating <c>.csproj</c>, or <see langword="null"/> when the project is located by a solution file.</param>
     /// <exception cref="ArgumentNullException"><paramref name="root"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="root"/> is empty, a supplied file path is empty, or both <paramref name="solutionFile"/> and <paramref name="projectFile"/> are <see langword="null"/>.</exception>

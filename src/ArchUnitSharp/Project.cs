@@ -52,7 +52,7 @@ public static class Project
     /// <c>project files</c>: the files of the project located from the current working directory.
     /// </summary>
     /// <returns>A selection of every file of the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Files.Files ProjectFiles() => ProjectFiles(ProjectLocator.Locate());
 
     /// <summary>
@@ -70,7 +70,7 @@ public static class Project
     /// current working directory.
     /// </summary>
     /// <returns>A selection of every file of the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Files.Files Files() => ProjectFiles();
 
     /// <summary>
@@ -87,7 +87,7 @@ public static class Project
     /// directory.
     /// </summary>
     /// <returns>An empty layers policy over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Layers.Layers ProjectLayers() => ProjectLayers(ProjectLocator.Locate());
 
     /// <summary>
@@ -105,7 +105,7 @@ public static class Project
     /// located from the current working directory.
     /// </summary>
     /// <returns>An empty layers policy over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Layers.Layers Layers() => ProjectLayers();
 
     /// <summary>
@@ -123,7 +123,7 @@ public static class Project
     /// current working directory.
     /// </summary>
     /// <returns>A graph report over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Graph.GraphReport ProjectGraph() => ProjectGraph(ProjectLocator.Locate());
 
     /// <summary>
@@ -141,7 +141,7 @@ public static class Project
     /// project located from the current working directory.
     /// </summary>
     /// <returns>A graph report over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Graph.GraphReport Graph() => ProjectGraph();
 
     /// <summary>
@@ -159,7 +159,7 @@ public static class Project
     /// directory.
     /// </summary>
     /// <returns>An empty slices policy over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Slices.Slices ProjectSlices() => ProjectSlices(ProjectLocator.Locate());
 
     /// <summary>
@@ -177,7 +177,7 @@ public static class Project
     /// from the current working directory.
     /// </summary>
     /// <returns>An empty slices policy over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Slices.Slices Slices() => ProjectSlices();
 
     /// <summary>
@@ -195,7 +195,7 @@ public static class Project
     /// located from the current working directory.
     /// </summary>
     /// <returns>A metrics scope over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Metrics.Metrics ProjectMetrics() => ProjectMetrics(ProjectLocator.Locate());
 
     /// <summary>
@@ -214,7 +214,7 @@ public static class Project
     /// custom-metrics scope over the project located from the current working directory.
     /// </summary>
     /// <returns>A metrics scope over the located project.</returns>
-    /// <exception cref="TechnicalError">No <c>.sln</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
+    /// <exception cref="TechnicalError">No <c>.sln</c>, <c>.slnx</c> or <c>.csproj</c> exists at or above the current working directory, or the project cannot be read.</exception>
     public static ArchUnitSharp.Metrics.Metrics Metrics() => ProjectMetrics();
 
     /// <summary>
