@@ -25,6 +25,20 @@ public class ProjectTests
     }
 
     [Fact]
+    public void ProjectFiles_from_a_test_project_beneath_a_slnx_sees_the_whole_repository()
+    {
+        using var project = new TempProject();
+        project.WriteFile("Demo.slnx", "<Solution />");
+        project.WriteFile("src/App/Program.cs", "namespace App { public class Program { } }");
+        project.WriteFile("tests/Demo.Tests/Demo.Tests.csproj", "");
+        project.WriteFile("tests/Demo.Tests/Tests.cs", "namespace Demo.Tests { public class Tests { } }");
+
+        var location = ProjectLocator.Locate(Path.Combine(project.Root, "tests", "Demo.Tests"));
+
+        Assert.Contains("src/App/Program.cs", Project.ProjectFiles(location).Select());
+    }
+
+    [Fact]
     public void ProjectFiles_with_selectors_narrows_the_selection()
     {
         using var project = new TempProject();
