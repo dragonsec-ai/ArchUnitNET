@@ -4,9 +4,6 @@ title: Limitations
 
 # What is not implemented yet
 
-- **This implementation is not yet published to NuGet.** Existing `ArchUnit` packages contain
-  the previous implementation. Install by referencing the projects from source, as described
-  in [Getting started](getting-started.md).
 - **Some predicates are positive-mood only.** `should have no cycles` (files) and `should adhere to
   diagram` (slices) have no `should not` form.
 - **No `functions` count metric.** C# has no file-level function distinct from a type member, so the

@@ -18,18 +18,45 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+# Two packages ship the whole library. ArchUnit bundles every module assembly, so users
+# install one package; ArchUnit.Xunit adds the xUnit adapter on top of it.
+PACKAGES = {
+    "ArchUnit": {
+        "assemblies": [
+            "ArchUnitSharp",
+            "ArchUnitSharp.Common",
+            "ArchUnitSharp.Extraction",
+            "ArchUnitSharp.Files",
+            "ArchUnitSharp.Graph",
+            "ArchUnitSharp.Layers",
+            "ArchUnitSharp.Metrics",
+            "ArchUnitSharp.Projection",
+            "ArchUnitSharp.Slices",
+            "ArchUnitSharp.Testing",
+        ],
+        "internal_dependencies": set(),
+        "external_dependencies": {"Microsoft.CodeAnalysis.CSharp"},
+    },
+    "ArchUnit.Xunit": {
+        "assemblies": ["ArchUnitSharp.Testing.Xunit"],
+        "internal_dependencies": {"ArchUnit"},
+        "external_dependencies": {"xunit.assert"},
+    },
+}
+
+
 def inspect_packages(repository, feed, version, require_license):
-    projects = sorted((repository / "src").glob("*/*.csproj"))
-    identities = {p.stem: "ArchUnit" if p.stem == "ArchUnitSharp" else p.stem for p in projects}
-    require(len(projects) == 11, "Update package inspection when the shipping graph changes.")
-    expected = {f"{identity}.{version}.nupkg" for identity in identities.values()}
+    projects = {p.stem for p in (repository / "src").glob("*/*.csproj")}
+    shipped = [assembly for package in PACKAGES.values() for assembly in package["assemblies"]]
+    require(sorted(shipped) == sorted(projects), f"Every source project must ship in exactly one package. Unshipped: {projects - set(shipped)}; unknown: {set(shipped) - projects}")
+    expected = {f"{identity}.{version}.nupkg" for identity in PACKAGES}
     actual = {p.name for p in feed.glob("*.nupkg")}
     require(actual == expected, f"Package set mismatch. Missing: {expected - actual}; unexpected: {actual - expected}")
     namespace = {"n": "http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"}
-    for project in projects:
-        identity = identities[project.stem]
+    for identity, spec in PACKAGES.items():
         with zipfile.ZipFile(feed / f"{identity}.{version}.nupkg") as package:
-            nuspecs = [n for n in package.namelist() if n.endswith(".nuspec")]
+            names = package.namelist()
+            nuspecs = [n for n in names if n.endswith(".nuspec")]
             require(len(nuspecs) == 1, f"{identity}: expected one manifest")
             document = ET.fromstring(package.read(nuspecs[0]))
             # NuGet's schema namespace varies with the metadata features in use.
@@ -39,30 +66,28 @@ def inspect_packages(repository, feed, version, require_license):
             text = lambda name: metadata.findtext(f"n:{name}", namespaces=namespace)
             require(text("id") == identity and text("version") == version, f"{identity}: wrong identity/version")
             require("Robey Beswick" in (text("authors") or ""), f"{identity}: missing original-author attribution")
-            require(text("readme") == "README.md" and "README.md" in package.namelist(), f"{identity}: missing README")
+            require(text("readme") == "README.md" and "README.md" in names, f"{identity}: missing README")
             repository_metadata = metadata.find("n:repository", namespace)
             require(repository_metadata is not None and repository_metadata.get("url") == "https://github.com/dragonsec-ai/ArchUnitNET", f"{identity}: incorrect repository")
-            require(f"lib/net10.0/{project.stem}.dll" in package.namelist(), f"{identity}: missing net10.0 assembly")
-            require(f"lib/net10.0/{project.stem}.xml" in package.namelist(), f"{identity}: missing XML documentation")
-            require(not any(".Tests" in name for name in package.namelist()), f"{identity}: test artifacts leaked")
+            libraries = {n for n in names if n.startswith("lib/")}
+            expected_libraries = {f"lib/net10.0/{assembly}.{extension}" for assembly in spec["assemblies"] for extension in ("dll", "xml")}
+            require(libraries == expected_libraries, f"{identity}: library files differ. Missing: {expected_libraries - libraries}; unexpected: {libraries - expected_libraries}")
+            require(not any(".Tests" in name for name in names), f"{identity}: test artifacts leaked")
             if require_license:
                 license_node = metadata.find("n:license", namespace)
                 require(license_node is not None and license_node.get("type") == "file" and license_node.text == "LICENSE", f"{identity}: publication requires the reviewed LICENSE metadata (#53)")
-                require("LICENSE" in package.namelist() and package.read("LICENSE").strip(), f"{identity}: missing license text")
-            references = ET.parse(project).getroot().findall(".//ProjectReference")
-            expected_dependencies = {
-                identities[Path(item.attrib["Include"].replace("\\", "/")).stem]
-                for item in references
-            }
+                require("LICENSE" in names and package.read("LICENSE").strip(), f"{identity}: missing license text")
             groups = metadata.findall("n:dependencies/n:group", namespace)
             require(len(groups) == 1 and groups[0].get("targetFramework") == "net10.0", f"{identity}: unexpected framework groups")
             dependencies = {d.get("id"): d.get("version") for d in groups[0].findall("n:dependency", namespace)}
-            internal = {name for name in dependencies if name in identities.values()}
-            require(internal == expected_dependencies, f"{identity}: incorrect internal dependencies: {internal}")
+            internal = {name for name in dependencies if name in PACKAGES or name.startswith("ArchUnitSharp")}
+            require(internal == spec["internal_dependencies"], f"{identity}: incorrect internal dependencies: {internal}")
             for dependency in internal:
                 require(dependencies[dependency] in (version, f"[{version}, )", f"[{version},)"), f"{identity}: incorrect dependency version for {dependency}")
+            external = set(dependencies) - internal
+            require(external == spec["external_dependencies"], f"{identity}: unexpected external dependencies: {external}")
     print(f"Inspected all {len(expected)} packages at {version}.", flush=True)
-    return set(identities.values())
+    return set(PACKAGES)
 
 
 def test_consumer(repository, feed, version, identities, public):
@@ -81,7 +106,7 @@ def test_consumer(repository, feed, version, identities, public):
         if not public:
             local = ET.SubElement(mapping, "packageSource", key="local")
             ET.SubElement(local, "package", pattern="ArchUnit")
-            ET.SubElement(local, "package", pattern="ArchUnitSharp.*")
+            ET.SubElement(local, "package", pattern="ArchUnit.*")
         remote = ET.SubElement(mapping, "packageSource", key="nuget")
         ET.SubElement(remote, "package", pattern="*")
         fallback = ET.SubElement(configuration, "fallbackPackageFolders")

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <PackageId>ArchUnit.Xunit</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>xUnit assertions for ArchUnit rules: AssertPasses() and AssertFails().</Description>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -18,8 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ArchUnitSharp.Common\ArchUnitSharp.Common.csproj" />
-    <ProjectReference Include="..\ArchUnitSharp.Testing\ArchUnitSharp.Testing.csproj" />
+    <!-- Becomes the package dependency on ArchUnit, which contains Common and Testing. -->
+    <ProjectReference Include="..\ArchUnitSharp\ArchUnitSharp.csproj" />
+    <ProjectReference Include="..\ArchUnitSharp.Common\ArchUnitSharp.Common.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\ArchUnitSharp.Testing\ArchUnitSharp.Testing.csproj" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

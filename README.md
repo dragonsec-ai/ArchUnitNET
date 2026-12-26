@@ -33,22 +33,22 @@ documentation site is tracked in [issue #42](https://github.com/LukasNiessen/Arc
 
 ## Install
 
-This promoted implementation is not yet published to NuGet; existing `ArchUnit` releases contain
-the previous implementation. Use this version from source. Clone this repository, then add
-the composition root and the assertion adapter to your test project:
+The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to a
+.NET 10 test project, plus the xUnit adapter if you use xUnit:
 
-    dotnet add tests/MyApp.Tests/MyApp.Tests.csproj reference src/ArchUnitSharp/ArchUnitSharp.csproj src/ArchUnitSharp.Testing.Xunit/ArchUnitSharp.Testing.Xunit.csproj
+    dotnet add package ArchUnit --prerelease
+    dotnet add package ArchUnit.Xunit --prerelease
 
-`ArchUnitSharp` is the entry-point surface — `Project.ProjectFiles()` and the other `Project.*` nouns.
-`ArchUnitSharp.Testing.Xunit` makes a rule terminal assert natively under xUnit through
-`.AssertPasses()` and `.AssertFails()`. Under any other test framework, or when you want no adapter,
-use the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
-`RuleAssert.Fails(rule)`; it works with every framework and needs no configuration.
+`ArchUnit` is the whole library in one package: the entry point `Project.ProjectFiles()` and the
+other `Project.*` nouns, and the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
+`RuleAssert.Fails(rule)`, which works under every test framework and needs no configuration.
+`ArchUnit.Xunit` makes a rule terminal assert natively under xUnit through `.AssertPasses()` and
+`.AssertFails()`. It builds on `xunit.assert` 2.x, so in an xUnit v3 project use `RuleAssert`
+instead. The namespaces are `ArchUnitSharp`.
 
-The proposed `3.0.0-beta.1` packages can be built and tested with an isolated consumer using
-the [release guide](docs/guide/release.md). Public publication remains blocked until the promoted
-implementation's license is confirmed. This is a breaking .NET 10/API transition, not an
-in-place upgrade of the existing NuGet package.
+Version 3 replaces the earlier `ArchUnit` 2.4.0-alpha.2 package with a new implementation. It is a
+breaking .NET 10 and API transition, not an in-place upgrade: see the
+[migration guide](docs/guide/migration.md).
 
 ## A first rule in ten lines
 
@@ -204,7 +204,6 @@ HTML report: `export as html(path)`.
 
 ## What is not implemented yet
 
-- **No NuGet package is published.** Install by referencing the projects from source.
 - **Some predicates are positive-mood only.** `should have no cycles` (files) and `should adhere to
   diagram` (slices) have no `should not` form.
 - **No `functions` count metric.** C# has no file-level function distinct from a type member, so the

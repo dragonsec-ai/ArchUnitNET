@@ -10,19 +10,19 @@ The .NET 10 SDK. Every project targets `net10.0`.
 
 ## Install
 
-This implementation is not yet published to NuGet; existing `ArchUnit` packages contain the
-previous implementation. Clone [the canonical repository](https://github.com/LukasNiessen/ArchUnitNET), then add
-the composition root and the assertion adapter to your test project:
+The library is on NuGet as [`ArchUnit`](https://www.nuget.org/packages/ArchUnit). Add it to your
+test project, plus the xUnit adapter if you use xUnit:
 
 ```
-dotnet add tests/MyApp.Tests/MyApp.Tests.csproj reference src/ArchUnitSharp/ArchUnitSharp.csproj src/ArchUnitSharp.Testing.Xunit/ArchUnitSharp.Testing.Xunit.csproj
+dotnet add package ArchUnit --prerelease
+dotnet add package ArchUnit.Xunit --prerelease
 ```
 
-`ArchUnitSharp` is the entry-point surface — `Project.ProjectFiles()` and the other `Project.*`
-nouns. `ArchUnitSharp.Testing.Xunit` makes a rule terminal assert natively under xUnit through
-`.AssertPasses()` and `.AssertFails()`. Under any other test framework, or when you want no adapter,
-use the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
-`RuleAssert.Fails(rule)`; it works with every framework and needs no configuration.
+`ArchUnit` contains the whole library: the entry point `Project.ProjectFiles()` and the other
+`Project.*` nouns, and the framework-agnostic helper `ArchUnitSharp.Testing.RuleAssert.Passes(rule)` /
+`RuleAssert.Fails(rule)`, which works with every framework and needs no configuration.
+`ArchUnit.Xunit` makes a rule terminal assert natively under xUnit through `.AssertPasses()` and
+`.AssertFails()`. It builds on `xunit.assert` 2.x, so in an xUnit v3 project use `RuleAssert` instead.
 
 ## A first rule in ten lines
 
