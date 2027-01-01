@@ -6,7 +6,8 @@
 <!-- spacer -->
 <p></p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Build & tests](https://img.shields.io/github/actions/workflow/status/dragonsec-ai/ArchUnitNET/ci.yml?branch=main&label=build%20%26%20tests)](https://github.com/dragonsec-ai/ArchUnitNET/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/ArchUnit)](https://www.nuget.org/packages/ArchUnit)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Build & tests](https://img.shields.io/github/actions/workflow/status/dragonsec-ai/ArchUnitNET/ci.yml?branch=main&label=build%20%26%20tests)](https://github.com/dragonsec-ai/ArchUnitNET/actions/workflows/ci.yml) [![GitHub stars](https://img.shields.io/github/stars/dragonsec-ai/ArchUnitNET.svg)](https://github.com/dragonsec-ai/ArchUnitNET)<br>
+[![NuGet version](https://img.shields.io/nuget/v/ArchUnit.svg?color=007ec6)](https://www.nuget.org/packages/ArchUnit) [![NuGet total downloads](https://img.shields.io/nuget/dt/ArchUnit.svg?label=total%20downloads&color=007ec6)](https://www.nuget.org/packages/ArchUnit)
 
 </div>
 
@@ -18,7 +19,7 @@ configuration.
 
 _Inspired by the amazing ArchUnit library but we are not affiliated with ArchUnit._
 
-[Setup](#-setup) • [Features](#-features) • [Pattern Matching](#-pattern-matching-system) • [Fluent Grammar](#-the-fluent-grammar) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](https://dragonsec-ai.github.io/ArchUnitNET/)
+[Setup](#-setup) • [Use Cases](#-use-cases) • [Used By](#-used-by) • [Features](#-features) • [Error Messages](#-informative-error-messages) • [Limitations](#-limitations) • [Contributing](#-contributing) • [Migration Guide](docs/guide/migration.md) • [Documentation](https://dragonsec-ai.github.io/ArchUnitNET/)
 
 ## ⚡ 5 min Quickstart
 
@@ -174,6 +175,32 @@ Project.ProjectFiles(location).Should().Exist().AssertPasses();
 `Project.Graph` and `Project.Metrics` take a location the same way. See
 [Getting started](docs/guide/getting-started.md) and [Testing and configuration](docs/guide/testing.md)
 for more.
+
+## 🐹 Use Cases
+
+- **Keep a layered application layered.** Name the layers by folder and say which layers each one
+  may use. A controller that reaches straight into persistence fails the test.
+  [Layers](#layers--a-named-layer-policy)
+- **Keep features apart.** Give each feature folder its own slice and forbid dependencies from one
+  slice to another, or check every dependency against the arrows of a PlantUML component diagram.
+  [Slices](#slices--architecture-by-feature-not-by-layer)
+- **Keep frameworks at the edge.** Forbid the domain from using a package namespace such as
+  `Newtonsoft.Json`. [Files](#files--what-your-files-may-and-may-not-do)
+- **Plan a refactor.** Render the files around a folder as a Mermaid, DOT, D2 or HTML graph and
+  share it in code review. [Graph](#graph--a-report-not-a-rule)
+- **Keep classes small.** Put a ceiling on method count or lines of code, or measure cohesion and
+  the distance from the main sequence before you decide where to split.
+  [Metrics](#metrics--thresholds-not-moods)
+
+## 🐲 Example Projects
+
+- **[A test project that uses the NuGet package](eng/package-consumer/ArchitectureTests.cs)**:
+  xUnit tests in which a forbidden dependency, a cycle and a long file each fail first and pass
+  once the code is fixed. CI packs the library and runs them against that package, outside the
+  repository.
+- **[ArchUnit.NET's own architecture tests](tests/ArchUnitSharp.Dogfood.Tests/DogfoodArchitectureTests.cs)**:
+  the library checks its module rules from [AGENTS.md](AGENTS.md): the kernel stays isolated, the
+  domain modules stay apart, and the module graph has no cycles.
 
 ## 🏢 Used By
 
